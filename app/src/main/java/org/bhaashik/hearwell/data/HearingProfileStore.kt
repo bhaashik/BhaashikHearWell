@@ -17,8 +17,13 @@ import org.bhaashik.hearwell.model.EarThresholds
 import org.bhaashik.hearwell.model.FittingSource
 import org.bhaashik.hearwell.model.HearingProfile
 import org.bhaashik.hearwell.model.ListeningExperience
+import org.bhaashik.hearwell.model.ResultSource
 import org.bhaashik.hearwell.model.RetestReason
+import org.bhaashik.hearwell.model.RouteClass
+import org.bhaashik.hearwell.model.RouteValidationScope
+import org.bhaashik.hearwell.model.RouteValidationResult
 import org.bhaashik.hearwell.model.SelfTestResult
+import org.bhaashik.hearwell.model.TestRigPreset
 import org.bhaashik.hearwell.model.TransducerType
 import java.io.IOException
 import java.net.URLDecoder
@@ -48,7 +53,17 @@ class HearingProfileStore(
             preferences[Keys.listeningExperience] = profile.listeningExperience.name
             preferences[Keys.fittingSource] = profile.fittingSource.name
             preferences[Keys.preferredMode] = profile.preferredMode.name
+            profile.testRigPreset?.let {
+                preferences[Keys.testRigPreset] = it.name
+            } ?: preferences.remove(Keys.testRigPreset)
+            profile.preferredMonitorRouteClass?.let {
+                preferences[Keys.preferredMonitorRouteClass] = it.name
+            } ?: preferences.remove(Keys.preferredMonitorRouteClass)
+            profile.preferredAmplifyRouteClass?.let {
+                preferences[Keys.preferredAmplifyRouteClass] = it.name
+            } ?: preferences.remove(Keys.preferredAmplifyRouteClass)
             preferences[Keys.selfTestHistory] = encodeHistory(profile.selfTestHistory)
+            preferences[Keys.routeValidationHistory] = encodeRouteValidationHistory(profile.routeValidationHistory)
             profile.selfTestResult?.let { selfTest ->
                 preferences[Keys.leftLow500] = selfTest.leftEar.low500
                 preferences[Keys.leftMid1000] = selfTest.leftEar.mid1000
@@ -61,6 +76,7 @@ class HearingProfileStore(
                 preferences[Keys.comfortLevel] = selfTest.calibration.comfortLevel
                 preferences[Keys.speechFocus] = selfTest.speechFocus
                 preferences[Keys.recommendedBoostDb] = selfTest.recommendedBoostDb
+                preferences[Keys.resultSource] = selfTest.resultSource.name
                 preferences[Keys.transducerType] = selfTest.transducerType.name
                 preferences[Keys.retestReason] = selfTest.retestReason.name
                 preferences[Keys.retestReasonNote] = selfTest.retestReasonNote
@@ -83,6 +99,7 @@ class HearingProfileStore(
                 preferences.remove(Keys.comfortLevel)
                 preferences.remove(Keys.speechFocus)
                 preferences.remove(Keys.recommendedBoostDb)
+                preferences.remove(Keys.resultSource)
                 preferences.remove(Keys.transducerType)
                 preferences.remove(Keys.retestReason)
                 preferences.remove(Keys.retestReasonNote)
@@ -102,6 +119,11 @@ class HearingProfileStore(
         val experience = preferences[Keys.listeningExperience]?.enumValueOrNull<ListeningExperience>()
         val fittingSource = preferences[Keys.fittingSource]?.enumValueOrNull<FittingSource>()
         val preferredMode = preferences[Keys.preferredMode]?.enumValueOrNull<ControlMode>()
+        val testRigPreset = preferences[Keys.testRigPreset]?.enumValueOrNull<TestRigPreset>()
+        val preferredMonitorRouteClass = preferences[Keys.preferredMonitorRouteClass]?.enumValueOrNull<RouteClass>()
+            ?: preferences[Keys.preferredLiveAssistRouteClass]?.enumValueOrNull<RouteClass>()
+        val preferredAmplifyRouteClass = preferences[Keys.preferredAmplifyRouteClass]?.enumValueOrNull<RouteClass>()
+            ?: preferences[Keys.preferredLiveAssistRouteClass]?.enumValueOrNull<RouteClass>()
 
         if (displayName.isEmpty() || experience == null || fittingSource == null || preferredMode == null) {
             return null
@@ -122,6 +144,7 @@ class HearingProfileStore(
         val comfortLevel = preferences[Keys.comfortLevel]
         val speechFocus = preferences[Keys.speechFocus]
         val recommendedBoostDb = preferences[Keys.recommendedBoostDb]
+        val resultSource = preferences[Keys.resultSource]?.enumValueOrNull<ResultSource>() ?: ResultSource.SELF_TEST
         val transducerType = preferences[Keys.transducerType]?.enumValueOrNull<TransducerType>()
         val retestReason = preferences[Keys.retestReason]?.enumValueOrNull<RetestReason>() ?: RetestReason.INITIAL_SETUP
         val retestReasonNote = preferences[Keys.retestReasonNote].orEmpty()
@@ -133,10 +156,12 @@ class HearingProfileStore(
         val wiredDevicePreferred = preferences[Keys.wiredDevicePreferred]?.toBooleanStrictOrNull() ?: false
         val bluetoothDspDisabled = preferences[Keys.bluetoothDspDisabled]?.toBooleanStrictOrNull() ?: false
         val selfTestHistory = decodeHistory(preferences[Keys.selfTestHistory].orEmpty())
+        val routeValidationHistory = decodeRouteValidationHistory(preferences[Keys.routeValidationHistory].orEmpty())
 
         val selfTestResult =
             if (leftEar != null && rightEar != null && comfortLevel != null && speechFocus != null && recommendedBoostDb != null && transducerType != null && testedAtEpochMillis != null && schemaVersion != null) {
                 SelfTestResult(
+                    resultSource = resultSource,
                     calibration = ComfortCalibration(comfortLevel = comfortLevel),
                     leftEar = leftEar,
                     rightEar = rightEar,
@@ -162,8 +187,12 @@ class HearingProfileStore(
             listeningExperience = experience,
             fittingSource = fittingSource,
             preferredMode = preferredMode,
+            testRigPreset = testRigPreset,
+            preferredMonitorRouteClass = preferredMonitorRouteClass,
+            preferredAmplifyRouteClass = preferredAmplifyRouteClass,
             selfTestResult = selfTestResult,
             selfTestHistory = selfTestHistory,
+            routeValidationHistory = routeValidationHistory,
         )
     }
 
@@ -187,6 +216,10 @@ class HearingProfileStore(
         val listeningExperience = stringPreferencesKey("listening_experience")
         val fittingSource = stringPreferencesKey("fitting_source")
         val preferredMode = stringPreferencesKey("preferred_mode")
+        val testRigPreset = stringPreferencesKey("test_rig_preset")
+        val preferredLiveAssistRouteClass = stringPreferencesKey("preferred_live_assist_route_class")
+        val preferredMonitorRouteClass = stringPreferencesKey("preferred_monitor_route_class")
+        val preferredAmplifyRouteClass = stringPreferencesKey("preferred_amplify_route_class")
         val leftLow500 = intPreferencesKey("left_low_500")
         val leftMid1000 = intPreferencesKey("left_mid_1000")
         val leftPresence2000 = intPreferencesKey("left_presence_2000")
@@ -198,6 +231,7 @@ class HearingProfileStore(
         val comfortLevel = intPreferencesKey("comfort_level")
         val speechFocus = intPreferencesKey("speech_focus")
         val recommendedBoostDb = intPreferencesKey("recommended_boost_db")
+        val resultSource = stringPreferencesKey("result_source")
         val transducerType = stringPreferencesKey("transducer_type")
         val retestReason = stringPreferencesKey("retest_reason")
         val retestReasonNote = stringPreferencesKey("retest_reason_note")
@@ -209,6 +243,7 @@ class HearingProfileStore(
         val testedAtEpochMillis = longPreferencesKey("tested_at_epoch_millis")
         val schemaVersion = intPreferencesKey("self_test_schema_version")
         val selfTestHistory = stringPreferencesKey("self_test_history")
+        val routeValidationHistory = stringPreferencesKey("route_validation_history")
     }
 }
 
@@ -226,6 +261,7 @@ private fun encodeHistory(history: List<SelfTestResult>): String =
             result.rightEar.speech4000,
             result.speechFocus,
             result.recommendedBoostDb,
+            encodeValue(result.resultSource.name),
             encodeValue(result.transducerType.name),
             encodeValue(result.retestReason.name),
             encodeValue(result.retestReasonNote),
@@ -245,35 +281,94 @@ private fun decodeHistory(encoded: String): List<SelfTestResult> =
         .mapNotNull { record ->
             if (record.isBlank()) return@mapNotNull null
             val parts = record.split(",")
-            if (parts.size != 13 && parts.size != 16 && parts.size != 19 && parts.size != 21) return@mapNotNull null
+            if (parts.size != 13 && parts.size != 16 && parts.size != 19 && parts.size != 21 && parts.size != 22) return@mapNotNull null
             runCatching {
                 SelfTestResult(
+                    resultSource = if (parts.size == 22) {
+                        decodeValue(parts[11]).enumValueOrNull<ResultSource>() ?: ResultSource.SELF_TEST
+                    } else {
+                        ResultSource.SELF_TEST
+                    },
                     calibration = ComfortCalibration(parts[0].toInt()),
                     leftEar = EarThresholds(parts[1].toInt(), parts[2].toInt(), parts[3].toInt(), parts[4].toInt()),
                     rightEar = EarThresholds(parts[5].toInt(), parts[6].toInt(), parts[7].toInt(), parts[8].toInt()),
                     speechFocus = parts[9].toInt(),
                     recommendedBoostDb = parts[10].toInt(),
-                    transducerType = if (parts.size >= 16) {
+                    transducerType = if (parts.size == 22) {
+                        decodeValue(parts[12]).enumValueOrNull<TransducerType>() ?: TransducerType.OTHER
+                    } else if (parts.size >= 16) {
                         decodeValue(parts[11]).enumValueOrNull<TransducerType>() ?: TransducerType.OTHER
                     } else {
                         TransducerType.OTHER
                     },
-                    retestReason = if (parts.size == 21) {
+                    retestReason = if (parts.size == 22) {
+                        decodeValue(parts[13]).enumValueOrNull<RetestReason>() ?: RetestReason.OTHER
+                    } else if (parts.size == 21) {
                         decodeValue(parts[12]).enumValueOrNull<RetestReason>() ?: RetestReason.OTHER
                     } else {
                         RetestReason.INITIAL_SETUP
                     },
-                    retestReasonNote = if (parts.size == 21) decodeValue(parts[13]) else "",
-                    ambientNoiseNote = if (parts.size == 21) decodeValue(parts[14]) else if (parts.size >= 16) decodeValue(parts[12]) else "",
-                    operatorName = if (parts.size == 21) decodeValue(parts[15]) else if (parts.size >= 16) decodeValue(parts[13]) else "",
-                    quietEnvironmentConfirmed = if (parts.size == 21) parts[16].toBooleanStrictOrNull() ?: false else if (parts.size == 19) parts[14].toBooleanStrictOrNull() ?: false else false,
-                    wiredDevicePreferred = if (parts.size == 21) parts[17].toBooleanStrictOrNull() ?: false else if (parts.size == 19) parts[15].toBooleanStrictOrNull() ?: false else false,
-                    bluetoothDspDisabled = if (parts.size == 21) parts[18].toBooleanStrictOrNull() ?: false else if (parts.size == 19) parts[16].toBooleanStrictOrNull() ?: false else false,
-                    testedAtEpochMillis = parts[if (parts.size == 21) 19 else if (parts.size == 19) 17 else if (parts.size == 16) 14 else 11].toLong(),
-                    schemaVersion = parts[if (parts.size == 21) 20 else if (parts.size == 19) 18 else if (parts.size == 16) 15 else 12].toInt(),
+                    retestReasonNote = if (parts.size == 22) decodeValue(parts[14]) else if (parts.size == 21) decodeValue(parts[13]) else "",
+                    ambientNoiseNote = if (parts.size == 22) decodeValue(parts[15]) else if (parts.size == 21) decodeValue(parts[14]) else if (parts.size >= 16) decodeValue(parts[12]) else "",
+                    operatorName = if (parts.size == 22) decodeValue(parts[16]) else if (parts.size == 21) decodeValue(parts[15]) else if (parts.size >= 16) decodeValue(parts[13]) else "",
+                    quietEnvironmentConfirmed = if (parts.size == 22) parts[17].toBooleanStrictOrNull() ?: false else if (parts.size == 21) parts[16].toBooleanStrictOrNull() ?: false else if (parts.size == 19) parts[14].toBooleanStrictOrNull() ?: false else false,
+                    wiredDevicePreferred = if (parts.size == 22) parts[18].toBooleanStrictOrNull() ?: false else if (parts.size == 21) parts[17].toBooleanStrictOrNull() ?: false else if (parts.size == 19) parts[15].toBooleanStrictOrNull() ?: false else false,
+                    bluetoothDspDisabled = if (parts.size == 22) parts[19].toBooleanStrictOrNull() ?: false else if (parts.size == 21) parts[18].toBooleanStrictOrNull() ?: false else if (parts.size == 19) parts[16].toBooleanStrictOrNull() ?: false else false,
+                    testedAtEpochMillis = parts[if (parts.size == 22) 20 else if (parts.size == 21) 19 else if (parts.size == 19) 17 else if (parts.size == 16) 14 else 11].toLong(),
+                    schemaVersion = parts[if (parts.size == 22) 21 else if (parts.size == 21) 20 else if (parts.size == 19) 18 else if (parts.size == 16) 15 else 12].toInt(),
                 )
             }.getOrNull()
         }
+
+private fun encodeRouteValidationHistory(history: List<RouteValidationResult>): String =
+    history.joinToString(";") { result ->
+        listOf(
+            encodeValue(result.routeClass.name),
+            encodeValue(result.validationScope.name),
+            encodeValue(result.routeLabel),
+            encodeValue(result.routePolicyLabel),
+            result.liveAssistAllowed,
+            result.latencyMs,
+            result.sampleRateHz,
+            result.framesPerBurst,
+            result.xRunCount,
+            encodeValue(result.note),
+            result.testedAtEpochMillis,
+        ).joinToString(",")
+    }
+
+private fun decodeRouteValidationHistory(encoded: String): List<RouteValidationResult> =
+    encoded.split(";").mapNotNull { record ->
+        if (record.isBlank()) return@mapNotNull null
+        val parts = record.split(",")
+        if (parts.size != 9 && parts.size != 10 && parts.size != 11) return@mapNotNull null
+        runCatching {
+            RouteValidationResult(
+                routeClass = if (parts.size >= 10) {
+                    decodeValue(parts[0]).enumValueOrNull<RouteClass>() ?: RouteClass.UNKNOWN
+                } else {
+                    routeClassFromLegacyLabel(decodeValue(parts[0]))
+                },
+                validationScope = when (parts.size) {
+                    11 -> decodeValue(parts[1]).enumValueOrNull<RouteValidationScope>() ?: RouteValidationScope.BOTH
+                    10 -> RouteValidationScope.BOTH
+                    else -> inferLegacyValidationScope(
+                        routeClass = routeClassFromLegacyLabel(decodeValue(parts[0])),
+                        liveAssistAllowed = parts[2].toBooleanStrictOrNull() ?: false,
+                    )
+                },
+                routeLabel = decodeValue(parts[if (parts.size == 11) 2 else if (parts.size == 10) 1 else 0]),
+                routePolicyLabel = decodeValue(parts[if (parts.size == 11) 3 else if (parts.size == 10) 2 else 1]),
+                liveAssistAllowed = parts[if (parts.size == 11) 4 else if (parts.size == 10) 3 else 2].toBooleanStrictOrNull() ?: false,
+                latencyMs = parts[if (parts.size == 11) 5 else if (parts.size == 10) 4 else 3].toInt(),
+                sampleRateHz = parts[if (parts.size == 11) 6 else if (parts.size == 10) 5 else 4].toInt(),
+                framesPerBurst = parts[if (parts.size == 11) 7 else if (parts.size == 10) 6 else 5].toInt(),
+                xRunCount = parts[if (parts.size == 11) 8 else if (parts.size == 10) 7 else 6].toInt(),
+                note = decodeValue(parts[if (parts.size == 11) 9 else if (parts.size == 10) 8 else 7]),
+                testedAtEpochMillis = parts[if (parts.size == 11) 10 else if (parts.size == 10) 9 else 8].toLong(),
+            )
+        }.getOrNull()
+    }
 
 private inline fun <reified T : Enum<T>> String.enumValueOrNull(): T? =
     runCatching { enumValueOf<T>(this) }.getOrNull()
@@ -283,3 +378,26 @@ private fun encodeValue(value: String): String =
 
 private fun decodeValue(value: String): String =
     URLDecoder.decode(value, StandardCharsets.UTF_8.toString())
+
+private fun routeClassFromLegacyLabel(routeLabel: String): RouteClass {
+    val normalized = routeLabel.lowercase()
+    return when {
+        "usb headset" in normalized -> RouteClass.USB_HEADSET
+        "usb dac" in normalized -> RouteClass.USB_DAC
+        "wired" in normalized -> RouteClass.WIRED
+        "bluetooth le headset" in normalized -> RouteClass.BLUETOOTH_LE_HEADSET
+        "bluetooth le broadcast" in normalized -> RouteClass.BLUETOOTH_LE_BROADCAST
+        "bluetooth" in normalized -> RouteClass.BLUETOOTH_CLASSIC
+        "speaker" in normalized -> RouteClass.BUILT_IN_SPEAKER
+        else -> RouteClass.UNKNOWN
+    }
+}
+
+private fun inferLegacyValidationScope(
+    routeClass: RouteClass,
+    liveAssistAllowed: Boolean,
+): RouteValidationScope = when {
+    liveAssistAllowed -> RouteValidationScope.BOTH
+    routeClass == RouteClass.BUILT_IN_SPEAKER || routeClass == RouteClass.BLUETOOTH_LE_HEADSET -> RouteValidationScope.MONITOR
+    else -> RouteValidationScope.AMPLIFY
+}

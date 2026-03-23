@@ -220,6 +220,7 @@ internal fun SelfTestReviewScreen(
 ) {
     val previousResult = profile.selfTestResult
     val previewResult = SelfTestResult(
+        resultSource = draft.resultSource,
         calibration = ComfortCalibration(comfortLevel = draft.comfortLevel.toInt()),
         leftEar = draft.leftEar,
         rightEar = draft.rightEar,

@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -12,8 +13,10 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.bhaashik.hearwell.audio.AudioEngine
+import org.bhaashik.hearwell.audio.AudioEngineMode
 import org.bhaashik.hearwell.audio.AndroidAudioEngine
 import org.bhaashik.hearwell.audio.AudioEngineState
+import org.bhaashik.hearwell.audio.FakeAudioEngine
 import org.bhaashik.hearwell.audio.SelfTestTonePlayer
 import org.bhaashik.hearwell.audio.ToneEar
 import org.bhaashik.hearwell.audio.TonePlaybackState
@@ -24,9 +27,21 @@ import org.bhaashik.hearwell.model.EarThresholds
 import org.bhaashik.hearwell.model.FittingSource
 import org.bhaashik.hearwell.model.HearingProfile
 import org.bhaashik.hearwell.model.ListeningExperience
+import org.bhaashik.hearwell.model.ResultSource
 import org.bhaashik.hearwell.model.RetestReason
+import org.bhaashik.hearwell.model.RouteClass
+import org.bhaashik.hearwell.model.RouteRecommendationMode
+import org.bhaashik.hearwell.model.RouteValidationScope
+import org.bhaashik.hearwell.model.RouteValidationResult
 import org.bhaashik.hearwell.model.SelfTestResult
+import org.bhaashik.hearwell.model.TestRigPreset
 import org.bhaashik.hearwell.model.TransducerType
+import org.bhaashik.hearwell.model.defaultAmbientNoiseNote
+import org.bhaashik.hearwell.model.defaultOperatorName
+import org.bhaashik.hearwell.model.defaultRetestReasonNote
+import org.bhaashik.hearwell.model.defaultTransducerType
+import org.bhaashik.hearwell.model.preferredAmplifyRouteClass
+import org.bhaashik.hearwell.model.preferredMonitorRouteClass
 import org.bhaashik.hearwell.selftest.SelfTestDraft
 import java.time.Instant
 
@@ -35,6 +50,7 @@ enum class AppDestination {
     PROFILE,
     SELF_TEST,
     SELF_TEST_REVIEW,
+    MANUAL_AUDIOGRAM,
     HISTORY_DETAIL,
     REPORT,
 }
@@ -61,6 +77,7 @@ data class OnboardingFormState(
 
 data class HearWellUiState(
     val isLoading: Boolean = true,
+    val isEmulator: Boolean = false,
     val savedProfile: HearingProfile? = null,
     val onboardingForm: OnboardingFormState = OnboardingFormState(),
     val destination: AppDestination = AppDestination.DASHBOARD,
@@ -70,6 +87,8 @@ data class HearWellUiState(
     val selectedHistoryResult: SelfTestResult? = null,
     val selectedReportResult: SelfTestResult? = null,
     val reportUsesHistoricalSnapshot: Boolean = false,
+    val routeValidationNote: String = "",
+    val preferredRouteOverrideMode: RouteRecommendationMode? = null,
     val audioEngineState: AudioEngineState = AudioEngineState(),
     val tonePlaybackState: TonePlaybackState = TonePlaybackState(),
 ) {
@@ -81,7 +100,12 @@ class HearWellViewModel(
     application: Application,
 ) : AndroidViewModel(application) {
     private val profileStore = HearingProfileStore(application.applicationContext)
-    private val audioEngine: AudioEngine = AndroidAudioEngine()
+    private val runsInEmulator = isProbablyEmulator()
+    private val audioEngine: AudioEngine = if (runsInEmulator) {
+        FakeAudioEngine(emulatorMode = true)
+    } else {
+        AndroidAudioEngine(application.applicationContext)
+    }
     private val tonePlayer = SelfTestTonePlayer()
     private val formState = MutableStateFlow(OnboardingFormState())
     private val destinationState = MutableStateFlow(AppDestination.DASHBOARD)
@@ -93,6 +117,8 @@ class HearWellViewModel(
     private val selectedHistoryResult = MutableStateFlow<SelfTestResult?>(null)
     private val selectedReportResult = MutableStateFlow<SelfTestResult?>(null)
     private val reportUsesHistoricalSnapshot = MutableStateFlow(false)
+    private val routeValidationNote = MutableStateFlow("")
+    private val preferredRouteOverrideMode = MutableStateFlow<RouteRecommendationMode?>(null)
 
     private val baseUiState = combine(
         profileStore.profile,
@@ -103,6 +129,7 @@ class HearWellViewModel(
     ) { savedProfile, onboardingForm, destination, selfTestDraft, audioEngineState ->
         HearWellUiState(
             isLoading = false,
+            isEmulator = runsInEmulator,
             savedProfile = savedProfile,
             onboardingForm = onboardingForm,
             destination = destination,
@@ -111,7 +138,7 @@ class HearWellViewModel(
         )
     }
 
-    private val selectionUiState = combine(
+    private val selectionBaseUiState = combine(
         baseUiState,
         selfTestSeedDraft,
         historyControlsState,
@@ -123,6 +150,17 @@ class HearWellViewModel(
             historyControls = historyControls,
             selectedHistoryResult = selectedHistoryResult,
             selectedReportResult = selectedReportResult,
+        )
+    }
+
+    private val selectionUiState = combine(
+        selectionBaseUiState,
+        routeValidationNote,
+        preferredRouteOverrideMode,
+    ) { baseState, routeValidationNote, preferredRouteOverrideMode ->
+        baseState.copy(
+            routeValidationNote = routeValidationNote,
+            preferredRouteOverrideMode = preferredRouteOverrideMode,
         )
     }
 
@@ -147,6 +185,17 @@ class HearWellViewModel(
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = HearWellUiState(),
     )
+
+    init {
+        if (runsInEmulator) {
+            viewModelScope.launch {
+                if (profileStore.profile.first() == null) {
+                    profileStore.saveProfile(emulatorDemoProfile())
+                }
+                audioEngine.updateMicrophonePermission(true)
+            }
+        }
+    }
 
     fun updateDisplayName(displayName: String) {
         formState.value = formState.value.copy(displayName = displayName)
@@ -181,6 +230,22 @@ class HearWellViewModel(
         }
     }
 
+    fun resetEmulatorDemoData() {
+        if (!runsInEmulator) return
+        viewModelScope.launch {
+            profileStore.saveProfile(emulatorDemoProfile())
+            clearTransientSelections()
+            routeValidationNote.value = ""
+            preferredRouteOverrideMode.value = null
+            selfTestDraft.value = SelfTestDraft()
+            selfTestSeedDraft.value = null
+            reviewBaselineDraft.value = null
+            destinationState.value = AppDestination.DASHBOARD
+            audioEngine.stop()
+            audioEngine.updateMicrophonePermission(true)
+        }
+    }
+
     fun openDashboard() {
         clearTransientSelections()
         destinationState.value = AppDestination.DASHBOARD
@@ -195,15 +260,57 @@ class HearWellViewModel(
         val profile = uiState.value.savedProfile
         val seedDraft = profile?.selfTestResult?.toDraft()
         selfTestSeedDraft.value = seedDraft
-        selfTestDraft.value = when {
+        selfTestDraft.value = applyProfileTestRigDefaults(profile, when {
             seedDraft != null && profile.selfTestResult?.sessionConfidenceScore()?.let { it < 65 } == true -> {
-                seedDraft.copy(retestReason = RetestReason.LOW_CONFIDENCE)
+                seedDraft.copy(
+                    resultSource = ResultSource.SELF_TEST,
+                    retestReason = RetestReason.LOW_CONFIDENCE,
+                )
             }
-            seedDraft != null -> seedDraft
-            else -> SelfTestDraft()
-        }
+            seedDraft != null -> seedDraft.copy(resultSource = ResultSource.SELF_TEST)
+            else -> SelfTestDraft(resultSource = ResultSource.SELF_TEST)
+        })
         destinationState.value = AppDestination.SELF_TEST
         reviewBaselineDraft.value = null
+    }
+
+    fun openManualAudiogramEntry() {
+        val profile = uiState.value.savedProfile
+        val seedDraft = profile?.selfTestResult?.toDraft()
+        selfTestSeedDraft.value = seedDraft
+        selfTestDraft.value = applyProfileTestRigDefaults(profile, when {
+            seedDraft?.resultSource == ResultSource.AUDIOLOGIST -> seedDraft
+            seedDraft != null -> seedDraft.copy(resultSource = ResultSource.MANUAL_AUDIOGRAM)
+            else -> SelfTestDraft(
+                resultSource = when (profile?.fittingSource) {
+                    FittingSource.AUDIOLOGIST -> ResultSource.AUDIOLOGIST
+                    else -> ResultSource.MANUAL_AUDIOGRAM
+                },
+                transducerType = TransducerType.WIRED_HEADPHONES,
+                quietEnvironmentConfirmed = false,
+                wiredDevicePreferred = true,
+                bluetoothDspDisabled = false,
+            )
+        })
+        destinationState.value = AppDestination.MANUAL_AUDIOGRAM
+        reviewBaselineDraft.value = null
+    }
+
+    fun applyGalaxyFiioTestRigPreset() {
+        val profile = uiState.value.savedProfile ?: return
+        val preset = TestRigPreset.GALAXY_S21_FE_FIIO_STACK
+        viewModelScope.launch {
+            profileStore.saveProfile(
+                profile.copy(
+                    testRigPreset = preset,
+                    preferredMonitorRouteClass = preset.preferredMonitorRouteClass(),
+                    preferredAmplifyRouteClass = preset.preferredAmplifyRouteClass(),
+                ),
+            )
+        }
+        selfTestDraft.value = applyTestRigPreset(selfTestDraft.value, preset)
+        selfTestSeedDraft.value = selfTestSeedDraft.value?.let { applyTestRigPreset(it, preset) }
+        preferredRouteOverrideMode.value = null
     }
 
     fun updateSelfTestBand(value: Float) {
@@ -247,6 +354,10 @@ class HearWellViewModel(
         selfTestDraft.value = selfTestDraft.value.copy(transducerType = transducerType)
     }
 
+    fun updateResultSource(resultSource: ResultSource) {
+        selfTestDraft.value = selfTestDraft.value.copy(resultSource = resultSource)
+    }
+
     fun updateRetestReason(retestReason: RetestReason) {
         selfTestDraft.value = selfTestDraft.value.copy(retestReason = retestReason)
     }
@@ -287,6 +398,10 @@ class HearWellViewModel(
 
     fun updateHistorySort(sort: HistorySort) {
         historyControlsState.value = historyControlsState.value.copy(historySort = sort)
+    }
+
+    fun updateRouteValidationNote(note: String) {
+        routeValidationNote.value = note.take(160)
     }
 
     fun nextSelfTestStep() {
@@ -369,7 +484,7 @@ class HearWellViewModel(
 
         viewModelScope.launch {
             val updatedProfile = profile.copy(
-                fittingSource = FittingSource.SELF_TEST,
+                fittingSource = fittingSourceFor(selectedResult.resultSource),
                 preferredMode = if (selectedResult.speechFocus > 66) ControlMode.ADVANCED else profile.preferredMode,
                 selfTestResult = selectedResult,
                 selfTestHistory = listOfNotNull(profile.selfTestResult) + remainingHistory.take(4),
@@ -384,12 +499,41 @@ class HearWellViewModel(
     fun completeSelfTest() {
         val profile = uiState.value.savedProfile ?: return
         val draft = selfTestDraft.value
+        saveDraftResult(
+            profile = profile,
+            draft = draft.copy(resultSource = ResultSource.SELF_TEST),
+            destination = AppDestination.PROFILE,
+        )
+    }
+
+    fun saveManualAudiogramEntry() {
+        val profile = uiState.value.savedProfile ?: return
+        saveDraftResult(
+            profile = profile,
+            draft = selfTestDraft.value,
+            destination = AppDestination.PROFILE,
+        )
+    }
+
+    fun discardManualAudiogramDraft() {
+        selfTestDraft.value = SelfTestDraft()
+        selfTestSeedDraft.value = null
+        reviewBaselineDraft.value = null
+        destinationState.value = AppDestination.PROFILE
+    }
+
+    private fun saveDraftResult(
+        profile: HearingProfile,
+        draft: SelfTestDraft,
+        destination: AppDestination,
+    ) {
         val comfort = draft.comfortLevel.toInt()
         val normalizedLeft = normalizeEarThresholds(draft.leftEar, comfort)
         val normalizedRight = normalizeEarThresholds(draft.rightEar, comfort)
         val average = (normalizedLeft.average() + normalizedRight.average()) / 2f
         val recommendedBoost = ((average - comfort) / 8f).toInt().coerceIn(2, 12)
         val result = SelfTestResult(
+            resultSource = draft.resultSource,
             calibration = ComfortCalibration(comfortLevel = comfort),
             leftEar = normalizedLeft,
             rightEar = normalizedRight,
@@ -409,11 +553,7 @@ class HearWellViewModel(
 
         viewModelScope.launch {
             val updatedProfile = profile.copy(
-                fittingSource = if (profile.fittingSource == FittingSource.AUDIOLOGIST) {
-                    FittingSource.AUDIOLOGIST
-                } else {
-                    FittingSource.SELF_TEST
-                },
+                fittingSource = fittingSourceFor(result.resultSource),
                 preferredMode = if (draft.speechFocus > 66f) ControlMode.ADVANCED else profile.preferredMode,
                 selfTestResult = result,
                 selfTestHistory = listOfNotNull(profile.selfTestResult) + profile.selfTestHistory.take(4),
@@ -423,13 +563,57 @@ class HearWellViewModel(
             selfTestDraft.value = SelfTestDraft()
             selfTestSeedDraft.value = null
             reviewBaselineDraft.value = null
-            destinationState.value = AppDestination.PROFILE
+            destinationState.value = destination
         }
     }
 
     fun toggleAudioEngine() {
         val profile = uiState.value.savedProfile ?: return
-        audioEngine.toggle(profile)
+        if (uiState.value.audioEngineState.isRunning) {
+            preferredRouteOverrideMode.value = null
+            audioEngine.stop()
+            return
+        }
+        if (shouldRequirePreferredRouteOverride(profile, uiState.value.audioEngineState, RouteRecommendationMode.AMPLIFY)) {
+            preferredRouteOverrideMode.value = RouteRecommendationMode.AMPLIFY
+            return
+        }
+        preferredRouteOverrideMode.value = null
+        audioEngine.start(profile, AudioEngineMode.AMPLIFY)
+    }
+
+    fun startMonitor() {
+        val profile = uiState.value.savedProfile ?: return
+        if (shouldRequirePreferredRouteOverride(profile, uiState.value.audioEngineState, RouteRecommendationMode.MONITOR)) {
+            preferredRouteOverrideMode.value = RouteRecommendationMode.MONITOR
+            return
+        }
+        preferredRouteOverrideMode.value = null
+        audioEngine.start(profile, AudioEngineMode.MONITOR)
+    }
+
+    fun startAmplify() {
+        val profile = uiState.value.savedProfile ?: return
+        if (shouldRequirePreferredRouteOverride(profile, uiState.value.audioEngineState, RouteRecommendationMode.AMPLIFY)) {
+            preferredRouteOverrideMode.value = RouteRecommendationMode.AMPLIFY
+            return
+        }
+        preferredRouteOverrideMode.value = null
+        audioEngine.start(profile, AudioEngineMode.AMPLIFY)
+    }
+
+    fun stopAudioEngine() {
+        preferredRouteOverrideMode.value = null
+        audioEngine.stop()
+    }
+
+    fun confirmPreferredRouteOverrideAndStart(mode: RouteRecommendationMode) {
+        val profile = uiState.value.savedProfile ?: return
+        preferredRouteOverrideMode.value = null
+        audioEngine.start(
+            profile,
+            if (mode == RouteRecommendationMode.MONITOR) AudioEngineMode.MONITOR else AudioEngineMode.AMPLIFY,
+        )
     }
 
     fun cycleAudioEngineMode() {
@@ -439,6 +623,59 @@ class HearWellViewModel(
 
     fun updateMicrophonePermission(isGranted: Boolean) {
         audioEngine.updateMicrophonePermission(isGranted)
+    }
+
+    fun saveCurrentRouteValidation() {
+        val profile = uiState.value.savedProfile ?: return
+        val state = uiState.value.audioEngineState
+        if (!state.microphonePermissionGranted) return
+
+        val validation = RouteValidationResult(
+            routeClass = state.routeClass,
+            validationScope = when {
+                state.monitorAllowed && state.amplifyAllowed -> RouteValidationScope.BOTH
+                state.amplifyAllowed -> RouteValidationScope.AMPLIFY
+                else -> RouteValidationScope.MONITOR
+            },
+            routeLabel = state.routeLabel,
+            routePolicyLabel = state.routePolicyLabel,
+            liveAssistAllowed = state.liveAssistAllowed,
+            latencyMs = state.latencyMs,
+            sampleRateHz = state.sampleRateHz,
+            framesPerBurst = state.framesPerBurst,
+            xRunCount = state.xRunCount,
+            note = routeValidationNote.value.trim(),
+            testedAtEpochMillis = Instant.now().toEpochMilli(),
+        )
+
+        viewModelScope.launch {
+            profileStore.saveProfile(
+                profile.copy(
+                    routeValidationHistory = listOf(validation) + profile.routeValidationHistory.take(9),
+                ),
+            )
+            routeValidationNote.value = ""
+        }
+    }
+
+    fun setPreferredMonitorRouteClass(routeClass: RouteClass) {
+        val profile = uiState.value.savedProfile ?: return
+        viewModelScope.launch {
+            profileStore.saveProfile(
+                profile.copy(preferredMonitorRouteClass = routeClass),
+            )
+        }
+        preferredRouteOverrideMode.value = null
+    }
+
+    fun setPreferredAmplifyRouteClass(routeClass: RouteClass) {
+        val profile = uiState.value.savedProfile ?: return
+        viewModelScope.launch {
+            profileStore.saveProfile(
+                profile.copy(preferredAmplifyRouteClass = routeClass),
+            )
+        }
+        preferredRouteOverrideMode.value = null
     }
 
     fun playCurrentSelfTestTone() {
@@ -484,6 +721,24 @@ class HearWellViewModel(
     }
 }
 
+private fun shouldRequirePreferredRouteOverride(
+    profile: HearingProfile,
+    audioEngineState: AudioEngineState,
+    mode: RouteRecommendationMode,
+): Boolean {
+    val preferredRouteClass = when (mode) {
+        RouteRecommendationMode.MONITOR -> profile.preferredMonitorRouteClass
+        RouteRecommendationMode.AMPLIFY -> profile.preferredAmplifyRouteClass
+    } ?: return false
+    if (!audioEngineState.liveAssistAllowed && mode == RouteRecommendationMode.AMPLIFY) return false
+    val allowed = when (mode) {
+        RouteRecommendationMode.MONITOR -> audioEngineState.monitorAllowed
+        RouteRecommendationMode.AMPLIFY -> audioEngineState.amplifyAllowed
+    }
+    if (!allowed) return false
+    return preferredRouteClass != audioEngineState.routeClass
+}
+
 private fun normalizeEarThresholds(
     thresholds: EarThresholds,
     comfortLevel: Int,
@@ -504,6 +759,7 @@ private fun SelfTestResult.toDraft(): SelfTestDraft =
         leftEar = leftEar,
         rightEar = rightEar,
         speechFocus = speechFocus.toFloat(),
+        resultSource = resultSource,
         transducerType = transducerType,
         retestReason = retestReason,
         retestReasonNote = retestReasonNote,
@@ -513,3 +769,78 @@ private fun SelfTestResult.toDraft(): SelfTestDraft =
         wiredDevicePreferred = wiredDevicePreferred,
         bluetoothDspDisabled = bluetoothDspDisabled,
     )
+
+private fun applyProfileTestRigDefaults(
+    profile: HearingProfile?,
+    draft: SelfTestDraft,
+): SelfTestDraft {
+    val preset = profile?.testRigPreset ?: return draft
+    return applyTestRigPreset(draft, preset)
+}
+
+private fun applyTestRigPreset(
+    draft: SelfTestDraft,
+    preset: TestRigPreset,
+): SelfTestDraft =
+    draft.copy(
+        transducerType = preset.defaultTransducerType(),
+        retestReason = if (draft.retestReason == RetestReason.INITIAL_SETUP) RetestReason.NEW_DEVICE else draft.retestReason,
+        retestReasonNote = draft.retestReasonNote.ifBlank { preset.defaultRetestReasonNote() },
+        ambientNoiseNote = draft.ambientNoiseNote.ifBlank { preset.defaultAmbientNoiseNote() },
+        operatorName = draft.operatorName.ifBlank { preset.defaultOperatorName() },
+        quietEnvironmentConfirmed = true,
+        wiredDevicePreferred = true,
+        bluetoothDspDisabled = true,
+    )
+
+private fun emulatorDemoProfile(): HearingProfile {
+    val result = SelfTestResult(
+        resultSource = ResultSource.SELF_TEST,
+        calibration = ComfortCalibration(comfortLevel = 30),
+        leftEar = EarThresholds(32, 40, 52, 58),
+        rightEar = EarThresholds(30, 37, 48, 54),
+        speechFocus = 68,
+        recommendedBoostDb = 5,
+        transducerType = TransducerType.WIRED_EARPHONES,
+        retestReason = RetestReason.INITIAL_SETUP,
+        retestReasonNote = "Auto-seeded emulator prototype profile.",
+        ambientNoiseNote = "Emulator demo environment",
+        operatorName = "AVD demo",
+        quietEnvironmentConfirmed = true,
+        wiredDevicePreferred = true,
+        bluetoothDspDisabled = true,
+        testedAtEpochMillis = Instant.now().toEpochMilli(),
+        schemaVersion = 1,
+    )
+
+    return HearingProfile(
+        displayName = "Emulator Demo",
+        listeningExperience = ListeningExperience.TECHNICAL_USER,
+        fittingSource = FittingSource.SELF_TEST,
+        preferredMode = ControlMode.ADVANCED,
+        preferredMonitorRouteClass = RouteClass.WIRED,
+        preferredAmplifyRouteClass = RouteClass.WIRED,
+        selfTestResult = result,
+        routeValidationHistory = listOf(
+            RouteValidationResult(
+                routeClass = RouteClass.WIRED,
+                validationScope = RouteValidationScope.BOTH,
+                routeLabel = "Emulator demo route",
+                routePolicyLabel = "Emulator demo route simulates a validated low-latency path.",
+                liveAssistAllowed = true,
+                latencyMs = 42,
+                sampleRateHz = 48_000,
+                framesPerBurst = 192,
+                xRunCount = 0,
+                note = "Seeded automatically for emulator UI testing.",
+                testedAtEpochMillis = Instant.now().toEpochMilli(),
+            ),
+        ),
+    )
+}
+
+private fun fittingSourceFor(resultSource: ResultSource): FittingSource = when (resultSource) {
+    ResultSource.SELF_TEST -> FittingSource.SELF_TEST
+    ResultSource.MANUAL_AUDIOGRAM -> FittingSource.MANUAL_AUDIOGRAM
+    ResultSource.AUDIOLOGIST -> FittingSource.AUDIOLOGIST
+}

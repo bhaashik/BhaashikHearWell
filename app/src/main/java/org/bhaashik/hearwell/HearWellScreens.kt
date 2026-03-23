@@ -42,9 +42,19 @@ import org.bhaashik.hearwell.model.FittingSource
 import org.bhaashik.hearwell.model.SelfTestResult
 import org.bhaashik.hearwell.model.HearingProfile
 import org.bhaashik.hearwell.model.ListeningExperience
+import org.bhaashik.hearwell.model.ResultSource
 import org.bhaashik.hearwell.model.RetestReason
+import org.bhaashik.hearwell.model.RouteRecommendation
+import org.bhaashik.hearwell.model.RouteRecommendationMode
+import org.bhaashik.hearwell.model.RouteClass
+import org.bhaashik.hearwell.model.RouteValidationScope
+import org.bhaashik.hearwell.model.RouteValidationResult
+import org.bhaashik.hearwell.model.preferredRouteWarningFor
 import org.bhaashik.hearwell.model.TestBand
+import org.bhaashik.hearwell.model.TestRigPreset
 import org.bhaashik.hearwell.model.TransducerType
+import org.bhaashik.hearwell.model.routeRecommendationFor
+import org.bhaashik.hearwell.model.toRecommendation
 import org.bhaashik.hearwell.selftest.SelfTestDraft
 import org.bhaashik.hearwell.selftest.SelfTestReviewScreen
 import org.bhaashik.hearwell.selftest.SelfTestScreen
@@ -63,6 +73,7 @@ fun HearWellApp(
     onOpenDashboard: () -> Unit,
     onOpenProfile: () -> Unit,
     onOpenSelfTest: () -> Unit,
+    onOpenManualAudiogram: () -> Unit,
     onRetestNow: () -> Unit,
     onOpenHistoryResult: (Int) -> Unit,
     onHistoryReasonFilterChange: (RetestReason?) -> Unit,
@@ -71,6 +82,16 @@ fun HearWellApp(
     onOpenLatestReport: () -> Unit,
     onOpenSelectedHistoryReport: () -> Unit,
     onCloseReport: () -> Unit,
+    onRouteValidationNoteChange: (String) -> Unit,
+    onSaveRouteValidation: () -> Unit,
+    onSetPreferredMonitorRouteClass: (RouteClass) -> Unit,
+    onSetPreferredAmplifyRouteClass: (RouteClass) -> Unit,
+    onApplyGalaxyFiioTestRig: () -> Unit,
+    onResetEmulatorDemoData: () -> Unit,
+    onConfirmPreferredRouteOverride: (RouteRecommendationMode) -> Unit,
+    onStartMonitor: () -> Unit,
+    onStartAmplify: () -> Unit,
+    onStopAudioEngine: () -> Unit,
     onShareSummary: (String) -> Unit,
     onShareCsvExport: (String, String) -> Unit,
     onShareJsonExport: (String, String) -> Unit,
@@ -80,6 +101,7 @@ fun HearWellApp(
     onSelfTestBandChange: (Float) -> Unit,
     onReviewBandChange: (Int, Boolean, Float) -> Unit,
     onSelfTestSpeechFocusChange: (Float) -> Unit,
+    onResultSourceChange: (ResultSource) -> Unit,
     onSelfTestTransducerTypeChange: (TransducerType) -> Unit,
     onRetestReasonChange: (RetestReason) -> Unit,
     onRetestReasonNoteChange: (String) -> Unit,
@@ -93,10 +115,12 @@ fun HearWellApp(
     onPreviousSelfTestStep: () -> Unit,
     onOpenSelfTestReview: () -> Unit,
     onBackFromSelfTestReview: () -> Unit,
+    onDiscardManualAudiogramDraft: () -> Unit,
     onRevertReviewEdits: () -> Unit,
     onDiscardSelfTestDraft: () -> Unit,
     onPromoteHistoryResult: () -> Unit,
     onCompleteSelfTest: () -> Unit,
+    onSaveManualAudiogram: () -> Unit,
 ) {
     when {
         uiState.isLoading -> LoadingScreen()
@@ -112,17 +136,31 @@ fun HearWellApp(
         uiState.destination == AppDestination.PROFILE -> ProfileScreen(
             profile = uiState.savedProfile,
             audioEngineState = uiState.audioEngineState,
+            isEmulator = uiState.isEmulator,
             onBack = onOpenDashboard,
             onRunSelfTest = onOpenSelfTest,
+            onOpenManualAudiogram = onOpenManualAudiogram,
             onRetestNow = onRetestNow,
             onOpenHistoryResult = onOpenHistoryResult,
             historyControls = uiState.historyControls,
             onHistoryReasonFilterChange = onHistoryReasonFilterChange,
             onToggleHistoryLowConfidenceFilter = onToggleHistoryLowConfidenceFilter,
             onHistorySortChange = onHistorySortChange,
+            routeValidationNote = uiState.routeValidationNote,
+            preferredRouteOverrideMode = uiState.preferredRouteOverrideMode,
+            onRouteValidationNoteChange = onRouteValidationNoteChange,
+            onSaveRouteValidation = onSaveRouteValidation,
+            onSetPreferredMonitorRouteClass = onSetPreferredMonitorRouteClass,
+            onSetPreferredAmplifyRouteClass = onSetPreferredAmplifyRouteClass,
+            onApplyGalaxyFiioTestRig = onApplyGalaxyFiioTestRig,
+            onResetEmulatorDemoData = onResetEmulatorDemoData,
+            onConfirmPreferredMonitorOverride = { onConfirmPreferredRouteOverride(RouteRecommendationMode.MONITOR) },
+            onConfirmPreferredAmplifyOverride = { onConfirmPreferredRouteOverride(RouteRecommendationMode.AMPLIFY) },
+            onStartMonitor = onStartMonitor,
+            onStartAmplify = onStartAmplify,
+            onStopAudioEngine = onStopAudioEngine,
             onOpenReport = onOpenLatestReport,
             onShareSummary = onShareSummary,
-            onToggleAudioEngine = onToggleAudioEngine,
         )
         uiState.destination == AppDestination.HISTORY_DETAIL && uiState.selectedHistoryResult != null -> HistoryDetailScreen(
             profile = uiState.savedProfile,
@@ -179,13 +217,28 @@ fun HearWellApp(
             onRevertEdits = onRevertReviewEdits,
             onDiscardDraft = onDiscardSelfTestDraft,
         )
+        uiState.destination == AppDestination.MANUAL_AUDIOGRAM -> ManualAudiogramScreen(
+            profile = uiState.savedProfile,
+            draft = uiState.selfTestDraft,
+            onBack = onOpenProfile,
+            onSourceChange = onResultSourceChange,
+            onComfortChange = onComfortLevelChange,
+            onBandChange = onReviewBandChange,
+            onSpeechFocusChange = onSelfTestSpeechFocusChange,
+            onTransducerTypeChange = onSelfTestTransducerTypeChange,
+            onSave = onSaveManualAudiogram,
+            onDiscard = onDiscardManualAudiogramDraft,
+        )
         else -> DashboardScreen(
             profile = uiState.savedProfile,
             audioEngineState = uiState.audioEngineState,
+            isEmulator = uiState.isEmulator,
             onOpenProfile = onOpenProfile,
             onOpenSelfTest = onOpenSelfTest,
-            onToggleAudioEngine = onToggleAudioEngine,
-            onCycleAudioEngineMode = onCycleAudioEngineMode,
+            onResetEmulatorDemoData = onResetEmulatorDemoData,
+            onStartMonitor = onStartMonitor,
+            onStartAmplify = onStartAmplify,
+            onStopAudioEngine = onStopAudioEngine,
         )
     }
 }
@@ -295,11 +348,28 @@ private fun OnboardingScreen(
 internal fun DashboardScreen(
     profile: HearingProfile,
     audioEngineState: AudioEngineState,
+    isEmulator: Boolean,
     onOpenProfile: () -> Unit,
     onOpenSelfTest: () -> Unit,
-    onToggleAudioEngine: () -> Unit,
-    onCycleAudioEngineMode: () -> Unit,
+    onResetEmulatorDemoData: () -> Unit,
+    onStartMonitor: () -> Unit,
+    onStartAmplify: () -> Unit,
+    onStopAudioEngine: () -> Unit,
 ) {
+    val monitorRecommendation = profile.routeRecommendationFor(
+        mode = RouteRecommendationMode.MONITOR,
+        routeClass = audioEngineState.routeClass,
+        routeLabel = audioEngineState.routeLabel,
+        liveAssistAllowed = audioEngineState.monitorAllowed,
+    )
+    val amplifyRecommendation = profile.routeRecommendationFor(
+        mode = RouteRecommendationMode.AMPLIFY,
+        routeClass = audioEngineState.routeClass,
+        routeLabel = audioEngineState.routeLabel,
+        liveAssistAllowed = audioEngineState.amplifyAllowed,
+    )
+    val preferredMonitorWarning = profile.preferredRouteWarningFor(RouteRecommendationMode.MONITOR, audioEngineState.routeClass)
+    val preferredAmplifyWarning = profile.preferredRouteWarningFor(RouteRecommendationMode.AMPLIFY, audioEngineState.routeClass)
     val modes = listOf(
         ModeCard("Basic mode", "Large controls for volume, clarity boost, and environment presets."),
         ModeCard("Advanced mode", "Frequency shaping, compression tuning, and saved listening programs."),
@@ -320,6 +390,13 @@ internal fun DashboardScreen(
             contentPadding = PaddingValues(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            if (isEmulator) {
+                item {
+                    EmulatorBannerCard(
+                        onResetDemoData = onResetEmulatorDemoData,
+                    )
+                }
+            }
             item {
                 HeroCard(
                     title = "Ready for ${profile.displayName}",
@@ -329,8 +406,15 @@ internal fun DashboardScreen(
             item {
                 EngineCard(
                     state = audioEngineState,
-                    onToggleEngine = onToggleAudioEngine,
-                    onCycleMode = onCycleAudioEngineMode,
+                    onStartMonitor = onStartMonitor,
+                    onStartAmplify = onStartAmplify,
+                    onStopEngine = onStopAudioEngine,
+                    monitorRecommendation = monitorRecommendation,
+                    amplifyRecommendation = amplifyRecommendation,
+                    preferredMonitorWarning = preferredMonitorWarning,
+                    preferredAmplifyWarning = preferredAmplifyWarning,
+                    requiresPreferredMonitorOverride = false,
+                    requiresPreferredAmplifyOverride = false,
                 )
             }
             item {
@@ -359,18 +443,46 @@ internal fun DashboardScreen(
 private fun ProfileScreen(
     profile: HearingProfile,
     audioEngineState: AudioEngineState,
+    isEmulator: Boolean,
     onBack: () -> Unit,
     onRunSelfTest: () -> Unit,
+    onOpenManualAudiogram: () -> Unit,
     onRetestNow: () -> Unit,
     onOpenHistoryResult: (Int) -> Unit,
     historyControls: HistoryControlsState,
     onHistoryReasonFilterChange: (RetestReason?) -> Unit,
     onToggleHistoryLowConfidenceFilter: () -> Unit,
     onHistorySortChange: (HistorySort) -> Unit,
+    routeValidationNote: String,
+    preferredRouteOverrideMode: RouteRecommendationMode?,
+    onRouteValidationNoteChange: (String) -> Unit,
+    onSaveRouteValidation: () -> Unit,
+    onSetPreferredMonitorRouteClass: (RouteClass) -> Unit,
+    onSetPreferredAmplifyRouteClass: (RouteClass) -> Unit,
+    onApplyGalaxyFiioTestRig: () -> Unit,
+    onResetEmulatorDemoData: () -> Unit,
+    onConfirmPreferredMonitorOverride: () -> Unit,
+    onConfirmPreferredAmplifyOverride: () -> Unit,
     onOpenReport: () -> Unit,
     onShareSummary: (String) -> Unit,
-    onToggleAudioEngine: () -> Unit,
+    onStartMonitor: () -> Unit,
+    onStartAmplify: () -> Unit,
+    onStopAudioEngine: () -> Unit,
 ) {
+    val monitorRecommendation = profile.routeRecommendationFor(
+        mode = RouteRecommendationMode.MONITOR,
+        routeClass = audioEngineState.routeClass,
+        routeLabel = audioEngineState.routeLabel,
+        liveAssistAllowed = audioEngineState.monitorAllowed,
+    )
+    val amplifyRecommendation = profile.routeRecommendationFor(
+        mode = RouteRecommendationMode.AMPLIFY,
+        routeClass = audioEngineState.routeClass,
+        routeLabel = audioEngineState.routeLabel,
+        liveAssistAllowed = audioEngineState.amplifyAllowed,
+    )
+    val preferredMonitorWarning = profile.preferredRouteWarningFor(RouteRecommendationMode.MONITOR, audioEngineState.routeClass)
+    val preferredAmplifyWarning = profile.preferredRouteWarningFor(RouteRecommendationMode.AMPLIFY, audioEngineState.routeClass)
     val historyFilterScroll = rememberScrollState()
     val historyReasonScroll = rememberScrollState()
     val historySortScroll = rememberScrollState()
@@ -396,6 +508,13 @@ private fun ProfileScreen(
             contentPadding = PaddingValues(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            if (isEmulator) {
+                item {
+                    EmulatorBannerCard(
+                        onResetDemoData = onResetEmulatorDemoData,
+                    )
+                }
+            }
             item {
                 HeroCard(
                     title = "${profile.displayName}'s hearing profile",
@@ -406,10 +525,51 @@ private fun ProfileScreen(
                 ProfileFactsCard(profile = profile)
             }
             item {
+                InputCard {
+                    SectionTitle(
+                        title = "Reference test rig",
+                        body = if (profile.testRigPreset == TestRigPreset.GALAXY_S21_FE_FIIO_STACK) {
+                            "Configured for Galaxy S21 FE, FiiO E10K, FiiO X5 2nd Gen, and SoundMagic E11C. Monitor defaults to wired earphones; amplify defaults to USB DAC."
+                        } else {
+                            "Apply the current hardware test preset for Galaxy S21 FE, FiiO E10K, FiiO X5 2nd Gen, and a budget wired mic earphone."
+                        },
+                    )
+                    Button(
+                        onClick = onApplyGalaxyFiioTestRig,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            if (profile.testRigPreset == TestRigPreset.GALAXY_S21_FE_FIIO_STACK) {
+                                "Re-apply Fiio test rig"
+                            } else {
+                                "Apply Fiio test rig"
+                            },
+                        )
+                    }
+                }
+            }
+            item {
                 EngineCard(
                     state = audioEngineState,
-                    onToggleEngine = onToggleAudioEngine,
-                    onCycleMode = null,
+                    onStartMonitor = onStartMonitor,
+                    onStartAmplify = onStartAmplify,
+                    onStopEngine = onStopAudioEngine,
+                    monitorRecommendation = monitorRecommendation,
+                    amplifyRecommendation = amplifyRecommendation,
+                    preferredMonitorWarning = preferredMonitorWarning,
+                    preferredAmplifyWarning = preferredAmplifyWarning,
+                    requiresPreferredMonitorOverride = preferredRouteOverrideMode == RouteRecommendationMode.MONITOR,
+                    requiresPreferredAmplifyOverride = preferredRouteOverrideMode == RouteRecommendationMode.AMPLIFY,
+                    onConfirmPreferredMonitorOverride = onConfirmPreferredMonitorOverride,
+                    onConfirmPreferredAmplifyOverride = onConfirmPreferredAmplifyOverride,
+                )
+            }
+            item {
+                RouteValidationCard(
+                    audioEngineState = audioEngineState,
+                    note = routeValidationNote,
+                    onNoteChange = onRouteValidationNoteChange,
+                    onSave = onSaveRouteValidation,
                 )
             }
             item {
@@ -541,12 +701,37 @@ private fun ProfileScreen(
                     }
                 }
             }
+            if (profile.routeValidationHistory.isNotEmpty()) {
+                item {
+                    RouteValidationMatrixCard(
+                        history = profile.routeValidationHistory,
+                        preferredMonitorRouteClass = profile.preferredMonitorRouteClass,
+                        preferredAmplifyRouteClass = profile.preferredAmplifyRouteClass,
+                        onSetPreferredMonitorRouteClass = onSetPreferredMonitorRouteClass,
+                        onSetPreferredAmplifyRouteClass = onSetPreferredAmplifyRouteClass,
+                    )
+                }
+                item {
+                    RouteValidationHistoryCard(history = profile.routeValidationHistory)
+                }
+            }
             item {
-                Button(
-                    onClick = onRunSelfTest,
+                Row(
                     modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Text(if (profile.selfTestResult == null) "Run guided self-test" else "Re-run guided self-test")
+                    Button(
+                        onClick = onRunSelfTest,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(if (profile.selfTestResult == null) "Run self-test" else "Re-run self-test")
+                    }
+                    OutlinedButton(
+                        onClick = onOpenManualAudiogram,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text("Manual audiogram")
+                    }
                 }
             }
             item {
@@ -555,6 +740,216 @@ private fun ProfileScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text("Back to dashboard")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RouteValidationMatrixCard(
+    history: List<RouteValidationResult>,
+    preferredMonitorRouteClass: RouteClass?,
+    preferredAmplifyRouteClass: RouteClass?,
+    onSetPreferredMonitorRouteClass: (RouteClass) -> Unit,
+    onSetPreferredAmplifyRouteClass: (RouteClass) -> Unit,
+) {
+    val groupedByClass = history
+        .groupBy { it.routeClass }
+        .toList()
+        .sortedBy { routeClassOrder(it.first) }
+
+    InputCard {
+        SectionTitle(
+            title = "Route validation matrix",
+            body = "Best known validation snapshot per route class, split by monitor and amplify so one saved result no longer stands in for both modes.",
+        )
+        groupedByClass.forEach { (routeClass, results) ->
+            val bestMonitor = bestValidationForMode(results, ValidationMode.MONITOR)
+            val bestAmplify = bestValidationForMode(results, ValidationMode.AMPLIFY)
+            androidx.compose.material3.Card(
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+                colors = androidx.compose.material3.CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                ),
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = routeClassLabel(routeClass),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    if (preferredMonitorRouteClass == routeClass) {
+                        StatusBadge(
+                            label = "Monitor default",
+                            value = "Preferred route",
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    if (preferredAmplifyRouteClass == routeClass) {
+                        StatusBadge(
+                            label = "Amplify default",
+                            value = "Preferred route",
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    ModeValidationSummary(
+                        label = "Monitor",
+                        result = bestMonitor,
+                    )
+                    ModeValidationSummary(
+                        label = "Amplify",
+                        result = bestAmplify,
+                    )
+                    OutlinedButton(
+                        onClick = { onSetPreferredMonitorRouteClass(routeClass) },
+                        enabled = bestMonitor?.toRecommendation(RouteRecommendationMode.MONITOR)?.status == org.bhaashik.hearwell.model.RouteRecommendationStatus.VALIDATED_LIVE_ASSIST ||
+                            bestMonitor?.toRecommendation(RouteRecommendationMode.MONITOR)?.status == org.bhaashik.hearwell.model.RouteRecommendationStatus.RETEST_NEEDED,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(if (preferredMonitorRouteClass == routeClass) "Preferred monitor selected" else "Set monitor default")
+                    }
+                    OutlinedButton(
+                        onClick = { onSetPreferredAmplifyRouteClass(routeClass) },
+                        enabled = bestAmplify?.toRecommendation(RouteRecommendationMode.AMPLIFY)?.status == org.bhaashik.hearwell.model.RouteRecommendationStatus.VALIDATED_LIVE_ASSIST ||
+                            bestAmplify?.toRecommendation(RouteRecommendationMode.AMPLIFY)?.status == org.bhaashik.hearwell.model.RouteRecommendationStatus.RETEST_NEEDED,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(if (preferredAmplifyRouteClass == routeClass) "Preferred amplify selected" else "Set amplify default")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ModeValidationSummary(
+    label: String,
+    result: RouteValidationResult?,
+) {
+    if (result == null) {
+        FactLine(label, "No validation")
+        return
+    }
+
+    val recommendation = result.toRecommendation(
+        if (label == "Monitor") RouteRecommendationMode.MONITOR else RouteRecommendationMode.AMPLIFY,
+    )
+    FactLine("$label route", result.routeLabel)
+    FactLine("$label tested", formatTimestamp(result.testedAtEpochMillis))
+    FactLine("$label latency", "${result.latencyMs} ms")
+    FactLine("$label xruns", result.xRunCount.toString())
+    StatusBadge(
+        label = "$label result",
+        value = recommendation.label,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Text(
+        text = recommendation.detail,
+        style = MaterialTheme.typography.bodyMedium,
+    )
+}
+
+@Composable
+private fun RouteValidationCard(
+    audioEngineState: AudioEngineState,
+    note: String,
+    onNoteChange: (String) -> Unit,
+    onSave: () -> Unit,
+) {
+    InputCard {
+        SectionTitle(
+            title = "Route validation",
+            body = "Save the current route diagnostics after testing a wired, USB, Bluetooth, or LE Audio path on real hardware.",
+        )
+        FactLine("Route", audioEngineState.routeLabel)
+        FactLine("Monitor", if (audioEngineState.monitorAllowed) "Allowed" else "Blocked")
+        FactLine("Amplify", if (audioEngineState.amplifyAllowed) "Allowed" else "Blocked")
+        FactLine("Latency", "${audioEngineState.latencyMs} ms")
+        FactLine("Sample rate", "${audioEngineState.sampleRateHz} Hz")
+        FactLine("Burst", audioEngineState.framesPerBurst.toString())
+        FactLine("Xruns", audioEngineState.xRunCount.toString())
+        Text(
+            text = audioEngineState.monitorPolicyLabel,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Text(
+            text = audioEngineState.amplifyPolicyLabel,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        OutlinedTextField(
+            value = note,
+            onValueChange = onNoteChange,
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Validation note") },
+            placeholder = { Text("Example: Acceptable for calls, but environmental monitor still feels delayed") },
+            minLines = 2,
+        )
+        Button(
+            onClick = onSave,
+            enabled = audioEngineState.microphonePermissionGranted,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text("Save route validation")
+        }
+    }
+}
+
+@Composable
+private fun RouteValidationHistoryCard(history: List<RouteValidationResult>) {
+    InputCard {
+        SectionTitle(
+            title = "Route validation history",
+            body = "These snapshots capture measured route behavior over time so hardware decisions are based on tested paths, not assumptions.",
+        )
+        history.forEach { result ->
+            androidx.compose.material3.Card(
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+                colors = androidx.compose.material3.CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                ),
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = "${result.routeLabel} • ${formatTimestamp(result.testedAtEpochMillis)}",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    FactLine("Live assist", yesNo(result.liveAssistAllowed))
+                    FactLine("Route class", routeClassLabel(result.routeClass))
+                    FactLine("Validation scope", routeValidationScopeLabel(result.validationScope))
+                    FactLine("Latency", "${result.latencyMs} ms")
+                    FactLine("Sample rate", "${result.sampleRateHz} Hz")
+                    FactLine("Burst", result.framesPerBurst.toString())
+                    FactLine("Xruns", result.xRunCount.toString())
+                    val recommendation = result.toRecommendation(RouteRecommendationMode.AMPLIFY)
+                    StatusBadge(
+                        label = "Recommendation",
+                        value = recommendation.label,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(
+                        text = recommendation.detail,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    if (result.note.isNotBlank()) {
+                        Text(
+                            text = result.note,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                    Text(
+                        text = result.routePolicyLabel,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }
@@ -582,6 +977,143 @@ private fun HistorySummaryCard(history: List<SelfTestResult>) {
         FactLine("Low confidence", lowConfidenceCount.toString())
         reasonCounts.forEach { (reason, count) ->
             FactLine(retestReasonLabel(reason), count.toString())
+        }
+    }
+}
+
+@Composable
+private fun ManualAudiogramScreen(
+    profile: HearingProfile,
+    draft: SelfTestDraft,
+    onBack: () -> Unit,
+    onSourceChange: (ResultSource) -> Unit,
+    onComfortChange: (Float) -> Unit,
+    onBandChange: (Int, Boolean, Float) -> Unit,
+    onSpeechFocusChange: (Float) -> Unit,
+    onTransducerTypeChange: (TransducerType) -> Unit,
+    onSave: () -> Unit,
+    onDiscard: () -> Unit,
+) {
+    Scaffold { innerPadding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .padding(innerPadding),
+            contentPadding = PaddingValues(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            item {
+                HeroCard(
+                    title = "Manual audiogram entry",
+                    body = "Enter left and right thresholds directly when you already have numbers from a previous fitting session or an audiologist report.",
+                )
+            }
+            item {
+                SelectCard(
+                    title = "Threshold source",
+                    body = "This determines how the saved fitting is labeled in history, reports, and exports.",
+                    options = listOf(ResultSource.MANUAL_AUDIOGRAM, ResultSource.AUDIOLOGIST),
+                    selected = if (draft.resultSource == ResultSource.SELF_TEST) ResultSource.MANUAL_AUDIOGRAM else draft.resultSource,
+                    labelFor = ::resultSourceLabel,
+                    descriptionFor = ::resultSourceDescription,
+                    onSelected = onSourceChange,
+                )
+            }
+            item {
+                SelectCard(
+                    title = "Transducer type",
+                    body = "Choose the device type that best matches the thresholds you are entering.",
+                    options = TransducerType.entries.toList(),
+                    selected = draft.transducerType,
+                    labelFor = ::transducerLabel,
+                    descriptionFor = { transducerDescription(it) },
+                    onSelected = onTransducerTypeChange,
+                )
+            }
+            item {
+                InputCard {
+                    SectionTitle(
+                        title = "Comfort and speech bias",
+                        body = "Set the comfort baseline and whether the fitting should prioritize speech-heavy bands more strongly.",
+                    )
+                    SliderField(
+                        label = "Comfort baseline",
+                        value = draft.comfortLevel,
+                        helper = "This acts as the subjective loudness anchor for the entered thresholds.",
+                        onValueChange = onComfortChange,
+                        valueRange = 10f..70f,
+                    )
+                    SliderField(
+                        label = "Speech focus",
+                        value = draft.speechFocus,
+                        helper = "Higher values bias the fitting more toward intelligibility bands.",
+                        onValueChange = onSpeechFocusChange,
+                    )
+                }
+            }
+            TestBand.entries.forEachIndexed { index, band ->
+                item {
+                    InputCard {
+                        SectionTitle(
+                            title = band.hzLabel,
+                            body = "Enter the approximate threshold for each ear at this band.",
+                        )
+                        SliderField(
+                            label = "Left ear",
+                            value = draft.leftEar.forBand(band).toFloat(),
+                            helper = "Current left threshold at ${band.hzLabel}.",
+                            onValueChange = { onBandChange(index, true, it) },
+                        )
+                        SliderField(
+                            label = "Right ear",
+                            value = draft.rightEar.forBand(band).toFloat(),
+                            helper = "Current right threshold at ${band.hzLabel}.",
+                            onValueChange = { onBandChange(index, false, it) },
+                        )
+                    }
+                }
+            }
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    OutlinedButton(
+                        onClick = onBack,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text("Back")
+                    }
+                    OutlinedButton(
+                        onClick = onDiscard,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text("Discard")
+                    }
+                }
+            }
+            item {
+                Button(
+                    onClick = onSave,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Save manual audiogram")
+                }
+            }
+            item {
+                InputCard {
+                    SectionTitle(
+                        title = "Current target",
+                        body = "This entry will reuse the same gain, compression, report, and export pipeline as the guided self-test path.",
+                    )
+                    FactLine("Profile", profile.displayName)
+                    FactLine("Threshold source", resultSourceLabel(draft.resultSource))
+                    FactLine("Comfort baseline", "${draft.comfortLevel.toInt()}/100")
+                    FactLine("Left avg", "${draft.leftEar.average()}/100")
+                    FactLine("Right avg", "${draft.rightEar.average()}/100")
+                }
+            }
         }
     }
 }
@@ -758,6 +1290,7 @@ private fun ReportScreen(
                     FactLine("Profile", profile.displayName)
                     FactLine("Listening experience", experienceLabel(profile.listeningExperience))
                     FactLine("Fitting source", sourceLabel(profile.fittingSource))
+                    FactLine("Result source", resultSourceLabel(result.resultSource))
                     FactLine("Preferred mode", modeLabel(profile.preferredMode))
                     FactLine("Recorded", formatTimestamp(result.testedAtEpochMillis))
                     FactLine("Schema version", "v${result.schemaVersion}")
@@ -774,7 +1307,7 @@ private fun ReportScreen(
             item {
                 SelfTestResultCard(
                     title = "Threshold summary",
-                    body = "Band-aware thresholds and gain suggestions derived from the guided self-test.",
+                    body = "Band-aware thresholds and gain suggestions derived from the currently active fitting result.",
                     result = result,
                 )
             }
@@ -912,14 +1445,28 @@ internal fun experienceDescription(experience: ListeningExperience): String = wh
 
 internal fun sourceLabel(source: FittingSource): String = when (source) {
     FittingSource.SELF_TEST -> "Self-test"
+    FittingSource.MANUAL_AUDIOGRAM -> "Manual audiogram"
     FittingSource.AUDIOLOGIST -> "Audiologist thresholds"
     FittingSource.QUICK_START -> "Quick start only"
 }
 
 internal fun sourceDescription(source: FittingSource): String = when (source) {
     FittingSource.SELF_TEST -> "Use the phone and earphones to estimate a pseudo-audiogram inside the app."
+    FittingSource.MANUAL_AUDIOGRAM -> "Enter left and right thresholds manually when you already have approximate values."
     FittingSource.AUDIOLOGIST -> "Start from measurements already supplied by a clinician."
     FittingSource.QUICK_START -> "Begin with a conservative speech-first profile before any measurement is added."
+}
+
+internal fun resultSourceLabel(source: ResultSource): String = when (source) {
+    ResultSource.SELF_TEST -> "Guided self-test"
+    ResultSource.MANUAL_AUDIOGRAM -> "Manual audiogram"
+    ResultSource.AUDIOLOGIST -> "Audiologist thresholds"
+}
+
+internal fun resultSourceDescription(source: ResultSource): String = when (source) {
+    ResultSource.SELF_TEST -> "Thresholds were estimated inside the app using the guided self-test flow."
+    ResultSource.MANUAL_AUDIOGRAM -> "Thresholds were entered manually by the user or helper without a formal import path."
+    ResultSource.AUDIOLOGIST -> "Thresholds came from a clinician-provided audiogram or fitting sheet."
 }
 
 internal fun modeLabel(mode: ControlMode): String = when (mode) {
@@ -940,6 +1487,14 @@ internal fun transducerLabel(transducerType: TransducerType): String = when (tra
     TransducerType.BLUETOOTH_EARPHONES -> "Bluetooth earphones"
     TransducerType.PHONE_SPEAKER -> "Phone speaker"
     TransducerType.OTHER -> "Other"
+}
+
+private fun transducerDescription(transducerType: TransducerType): String = when (transducerType) {
+    TransducerType.WIRED_EARPHONES -> "Best default for lower-latency assistive listening and the safest starting assumption."
+    TransducerType.WIRED_HEADPHONES -> "Useful when thresholds were tuned on over-ear wired headphones rather than IEM-style earphones."
+    TransducerType.BLUETOOTH_EARPHONES -> "Use only if the entered thresholds were actually measured or tuned on Bluetooth earphones."
+    TransducerType.PHONE_SPEAKER -> "Least reliable for fitting, but available as a fallback reference."
+    TransducerType.OTHER -> "Use when the route does not cleanly match the presets above."
 }
 
 internal fun retestReasonLabel(retestReason: RetestReason): String = when (retestReason) {
@@ -1237,6 +1792,7 @@ private fun buildSelfTestSummary(
         appendLine("Recorded: ${formatTimestamp(result.testedAtEpochMillis)}")
         appendLine("Schema version: v${result.schemaVersion}")
         appendLine("Fitting source: ${sourceLabel(profile.fittingSource)}")
+        appendLine("Result source: ${resultSourceLabel(result.resultSource)}")
         appendLine("Preferred mode: ${modeLabel(profile.preferredMode)}")
         appendLine()
         appendLine(activeNote)
@@ -1272,7 +1828,7 @@ private fun buildSelfTestCsv(
     isHistorical: Boolean,
 ): String = buildString {
     appendLine(
-        "profile_name,recorded_at,schema_version,snapshot_type,listening_experience,fitting_source,preferred_mode,session_confidence_label,session_confidence_score,retest_reason,retest_reason_note,transducer_type,operator_name,ambient_noise_note,quiet_environment_confirmed,wired_device_preferred,bluetooth_dsp_disabled,comfort_baseline,speech_focus,recommended_boost_db,band,left_threshold,right_threshold,band_boost_db",
+        "profile_name,recorded_at,schema_version,snapshot_type,listening_experience,fitting_source,result_source,preferred_mode,session_confidence_label,session_confidence_score,retest_reason,retest_reason_note,transducer_type,operator_name,ambient_noise_note,quiet_environment_confirmed,wired_device_preferred,bluetooth_dsp_disabled,comfort_baseline,speech_focus,recommended_boost_db,band,left_threshold,right_threshold,band_boost_db",
     )
     TestBand.entries.forEach { band ->
         appendLine(
@@ -1283,6 +1839,7 @@ private fun buildSelfTestCsv(
                 csvValue(if (isHistorical) "historical" else "active"),
                 csvValue(experienceLabel(profile.listeningExperience)),
                 csvValue(sourceLabel(profile.fittingSource)),
+                csvValue(resultSourceLabel(result.resultSource)),
                 csvValue(modeLabel(profile.preferredMode)),
                 csvValue(result.sessionConfidenceLabel()),
                 result.sessionConfidenceScore().toString(),
@@ -1318,6 +1875,7 @@ private fun buildSelfTestJson(
     appendLine("  \"snapshotType\": ${jsonValue(if (isHistorical) "historical" else "active")},")
     appendLine("  \"listeningExperience\": ${jsonValue(experienceLabel(profile.listeningExperience))},")
     appendLine("  \"fittingSource\": ${jsonValue(sourceLabel(profile.fittingSource))},")
+    appendLine("  \"resultSource\": ${jsonValue(resultSourceLabel(result.resultSource))},")
     appendLine("  \"preferredMode\": ${jsonValue(modeLabel(profile.preferredMode))},")
     appendLine("  \"sessionConfidenceLabel\": ${jsonValue(result.sessionConfidenceLabel())},")
     appendLine("  \"sessionConfidenceScore\": ${result.sessionConfidenceScore()},")
@@ -1384,4 +1942,69 @@ private fun historySortLabel(sort: HistorySort): String = when (sort) {
     HistorySort.OLDEST -> "Oldest"
     HistorySort.HIGHEST_CONFIDENCE -> "Best conf."
     HistorySort.LOWEST_CONFIDENCE -> "Low conf."
+}
+
+private fun routeClassLabel(routeClass: RouteClass): String = when (routeClass) {
+    RouteClass.WIRED -> "Wired"
+    RouteClass.USB_HEADSET -> "USB headset"
+    RouteClass.USB_DAC -> "USB DAC"
+    RouteClass.BLUETOOTH_CLASSIC -> "Classic Bluetooth"
+    RouteClass.BLUETOOTH_LE_HEADSET -> "Bluetooth LE headset"
+    RouteClass.BLUETOOTH_LE_BROADCAST -> "Bluetooth LE broadcast"
+    RouteClass.BUILT_IN_SPEAKER -> "Built-in speaker"
+    RouteClass.UNKNOWN -> "Unknown"
+}
+
+private fun routeValidationScopeLabel(scope: RouteValidationScope): String = when (scope) {
+    RouteValidationScope.MONITOR -> "Monitor"
+    RouteValidationScope.AMPLIFY -> "Amplify"
+    RouteValidationScope.BOTH -> "Monitor + amplify"
+}
+
+private enum class ValidationMode {
+    MONITOR,
+    AMPLIFY,
+}
+
+private fun bestValidationForMode(
+    results: List<RouteValidationResult>,
+    mode: ValidationMode,
+): RouteValidationResult? =
+    results
+        .filter { supportsMode(it.validationScope, mode) }
+        .maxWithOrNull(
+            compareBy<RouteValidationResult> {
+                recommendationRank(
+                    it.toRecommendation(
+                        if (mode == ValidationMode.MONITOR) RouteRecommendationMode.MONITOR else RouteRecommendationMode.AMPLIFY,
+                    ).status,
+                )
+            }
+                .thenBy { it.testedAtEpochMillis },
+        )
+
+private fun supportsMode(
+    scope: RouteValidationScope,
+    mode: ValidationMode,
+): Boolean = when (mode) {
+    ValidationMode.MONITOR -> scope == RouteValidationScope.MONITOR || scope == RouteValidationScope.BOTH
+    ValidationMode.AMPLIFY -> scope == RouteValidationScope.AMPLIFY || scope == RouteValidationScope.BOTH
+}
+
+private fun routeClassOrder(routeClass: RouteClass): Int = when (routeClass) {
+    RouteClass.WIRED -> 0
+    RouteClass.USB_HEADSET -> 1
+    RouteClass.USB_DAC -> 2
+    RouteClass.BLUETOOTH_LE_HEADSET -> 3
+    RouteClass.BLUETOOTH_CLASSIC -> 4
+    RouteClass.BLUETOOTH_LE_BROADCAST -> 5
+    RouteClass.BUILT_IN_SPEAKER -> 6
+    RouteClass.UNKNOWN -> 7
+}
+
+private fun recommendationRank(status: org.bhaashik.hearwell.model.RouteRecommendationStatus): Int = when (status) {
+    org.bhaashik.hearwell.model.RouteRecommendationStatus.VALIDATED_LIVE_ASSIST -> 3
+    org.bhaashik.hearwell.model.RouteRecommendationStatus.RETEST_NEEDED -> 2
+    org.bhaashik.hearwell.model.RouteRecommendationStatus.CALLS_AND_MEDIA_ONLY -> 1
+    org.bhaashik.hearwell.model.RouteRecommendationStatus.VALIDATION_NEEDED -> 0
 }

@@ -26,6 +26,8 @@ BhaashikHearWell aims to provide practical hearing assistance on Android for use
 - App structure for future onboarding, hearing test, amplification, and settings flows.
 - Documentation for signal-processing and product architecture.
 
+Status: `Completed`
+
 ## Phase 2 scope
 
 - Guided hearing self-test that creates a pseudo-audiogram.
@@ -34,12 +36,38 @@ BhaashikHearWell aims to provide practical hearing assistance on Android for use
 - Environment programs such as quiet, conversation, street, and TV.
 - User safety constraints for output gain and listening duration.
 
+Status: `Partially completed`
+
+Currently implemented from this phase:
+
+- guided self-test
+- manual audiogram entry
+- clinician-style report and export
+- realtime amplification chain
+- output comfort ceiling and limiter
+
+Still remaining from this phase:
+
+- named listening programs
+- stronger long-session safety features
+
 ## Non-goals for the initial scaffold
 
 - Medical diagnosis or replacement for a licensed audiologist.
 - Full Bluetooth hearing-aid interoperability.
 - Cloud-dependent inference for the basic listening path.
 - Automatic fitting that runs without user review or confirmation.
+
+## Current Prototype Capabilities
+
+The current prototype already supports:
+
+- onboarding and persisted hearing profile
+- guided self-test and manual audiogram entry
+- history, review, and retest flows
+- printable reports and structured export
+- route validation and route recommendations
+- emulator-safe demo mode for workflow testing
 
 ## Configuration modes
 
@@ -63,4 +91,3 @@ BhaashikHearWell aims to provide practical hearing assistance on Android for use
 - Latency and power tradeoff settings
 - Input routing preferences
 - Debug views for spectral and fitting information
-

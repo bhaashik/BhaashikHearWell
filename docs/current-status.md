@@ -4,7 +4,14 @@ This file is the working milestone summary for the repo and should be updated al
 
 ## Summary
 
-The project is beyond the scaffold stage. The app has a usable fitting workflow, export/reporting flows, and a prototype realtime audio path. The core remaining work is in low-latency native audio, true DSP, route-aware hardware behavior, and manual audiogram support.
+The project is beyond the scaffold stage. The app now has a usable fitting workflow, export/reporting flows, a native `Oboe`-backed realtime audio path, profile-driven DSP, route-aware policy behavior, and a reference hardware preset for current validation work.
+
+The repo now also has a maintained documentation baseline for:
+
+- quickstart
+- usage help
+- testing guidance
+- milestone/status tracking
 
 ## Completed Milestones
 
@@ -51,29 +58,24 @@ Completed work:
 
 ### Milestone 4: Prototype Audio Path
 
-Status: `Partially completed`
+Status: `Completed`
 
 Completed work:
 
 - Android audio engine abstraction
 - microphone permission integration
 - `AudioRecord` / `AudioTrack` prototype engine
-- live engine status and route display
-- basic profile-derived amplification behavior
-
-Remaining work:
-
-- native low-latency engine
+- native `Oboe` engine and JNI bridge
+- realtime diagnostics including latency, sample rate, burst size, and xruns
 - route validation and route policy enforcement
-- stable production-grade realtime diagnostics
 
 ## Remaining Milestones
 
 ### Milestone 5: Native Low-Latency Engine
 
-Status: `Not started`
+Status: `Completed`
 
-Remaining work:
+Completed work:
 
 - Android NDK integration
 - `Oboe` engine
@@ -83,21 +85,24 @@ Remaining work:
 
 ### Milestone 6: Real DSP Processing
 
-Status: `Not started`
+Status: `Completed`
+
+Completed work:
+
+- multiband audiogram-derived gain
+- limiter and comfort ceiling
+- broadband WDRC
 
 Remaining work:
 
-- multiband filter bank
-- audiogram-derived per-band gain
-- WDRC
-- limiter and comfort ceiling
 - feedback-risk mitigation
+- deeper calibration and safety validation
 
 ### Milestone 7: Unified Fitting Model
 
-Status: `Not started`
+Status: `Completed`
 
-Remaining work:
+Completed work:
 
 - manual audiogram entry
 - fitting-source abstraction for:
@@ -119,11 +124,20 @@ Remaining work:
 
 ### Milestone 9: Hardware Validation
 
-Status: `Not started`
+Status: `Partially completed`
+
+Completed work:
+
+- route validation history
+- route validation matrix
+- per-mode route recommendations
+- preferred monitor/amplify route defaults
+- reference test-rig preset for Galaxy S21 FE + Fiio hardware
+- emulator-safe demo flow for workflow testing
 
 Remaining work:
 
-- wired headset validation
+- on-device wired headset validation
 - USB DAC validation
 - microphone route validation
 - Bluetooth calls/media validation
@@ -143,8 +157,22 @@ Remaining work:
 
 ## Current Recommended Next Steps
 
-1. Add NDK and `Oboe` scaffolding.
-2. Replace the current prototype audio core with a native low-latency engine.
-3. Implement a first real DSP chain with multiband gain and limiter.
-4. Add manual audiogram entry and unify fitting source handling.
-5. Begin hardware validation on wired and USB DAC setups.
+1. Begin structured hardware validation on the Galaxy S21 FE + Fiio test rig.
+2. Add listening programs and per-program DSP settings.
+3. Strengthen safety features such as feedback-risk mitigation.
+4. Expand route validation across Bluetooth calls/media and later `LE Audio`.
+5. Tighten production-grade route diagnostics and validation workflow UX.
+
+## Documentation Baseline
+
+The following docs now exist and should be kept current as development continues:
+
+- `README.md`
+- `CHANGELOG.md`
+- `docs/current-status.md`
+- `docs/quickstart.md`
+- `docs/usage-help.md`
+- `docs/testing-guide.md`
+- `docs/product-spec.md`
+- `docs/system-architecture.md`
+- `docs/implementation-plan.md`

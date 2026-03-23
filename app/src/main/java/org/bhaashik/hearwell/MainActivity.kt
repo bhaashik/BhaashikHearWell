@@ -21,7 +21,10 @@ import androidx.compose.ui.Modifier
 import androidx.core.content.FileProvider
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
+import org.bhaashik.hearwell.audio.AudioEngineMode
+import org.bhaashik.hearwell.model.ResultSource
 import org.bhaashik.hearwell.model.RetestReason
+import org.bhaashik.hearwell.model.RouteRecommendationMode
 import org.bhaashik.hearwell.ui.theme.BhaashikHearWellTheme
 import java.io.File
 
@@ -31,25 +34,32 @@ class MainActivity : ComponentActivity() {
         setContent {
             BhaashikHearWellTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
+                    val runsInEmulator = remember { isProbablyEmulator() }
                     val hearWellViewModel: HearWellViewModel = viewModel(
                         factory = HearWellViewModel.factory(application),
                     )
                     var microphoneGranted by remember {
                         mutableStateOf(
-                            ContextCompat.checkSelfPermission(
+                            runsInEmulator || ContextCompat.checkSelfPermission(
                                 this@MainActivity,
                                 Manifest.permission.RECORD_AUDIO,
                             ) == PackageManager.PERMISSION_GRANTED,
                         )
                     }
+                    var pendingStartMode by remember { mutableStateOf<AudioEngineMode?>(null) }
                     val permissionLauncher = rememberLauncherForActivityResult(
                         contract = ActivityResultContracts.RequestPermission(),
                     ) { granted ->
                         microphoneGranted = granted
                         hearWellViewModel.updateMicrophonePermission(granted)
                         if (granted) {
-                            hearWellViewModel.toggleAudioEngine()
+                            when (pendingStartMode) {
+                                AudioEngineMode.MONITOR -> hearWellViewModel.startMonitor()
+                                AudioEngineMode.AMPLIFY -> hearWellViewModel.startAmplify()
+                                else -> Unit
+                            }
                         }
+                        pendingStartMode = null
                     }
                     LaunchedEffect(microphoneGranted) {
                         hearWellViewModel.updateMicrophonePermission(microphoneGranted)
@@ -65,6 +75,7 @@ class MainActivity : ComponentActivity() {
                         onOpenDashboard = hearWellViewModel::openDashboard,
                         onOpenProfile = hearWellViewModel::openProfile,
                         onOpenSelfTest = hearWellViewModel::openSelfTest,
+                        onOpenManualAudiogram = hearWellViewModel::openManualAudiogramEntry,
                         onRetestNow = hearWellViewModel::openSelfTest,
                         onOpenHistoryResult = hearWellViewModel::openHistoryResult,
                         onHistoryReasonFilterChange = hearWellViewModel::updateHistoryReasonFilter,
@@ -73,6 +84,32 @@ class MainActivity : ComponentActivity() {
                         onOpenLatestReport = hearWellViewModel::openLatestReport,
                         onOpenSelectedHistoryReport = hearWellViewModel::openSelectedHistoryReport,
                         onCloseReport = hearWellViewModel::closeReport,
+                        onRouteValidationNoteChange = hearWellViewModel::updateRouteValidationNote,
+                        onSaveRouteValidation = hearWellViewModel::saveCurrentRouteValidation,
+                        onSetPreferredMonitorRouteClass = hearWellViewModel::setPreferredMonitorRouteClass,
+                        onSetPreferredAmplifyRouteClass = hearWellViewModel::setPreferredAmplifyRouteClass,
+                        onApplyGalaxyFiioTestRig = hearWellViewModel::applyGalaxyFiioTestRigPreset,
+                        onResetEmulatorDemoData = hearWellViewModel::resetEmulatorDemoData,
+                        onConfirmPreferredRouteOverride = { mode ->
+                            hearWellViewModel.confirmPreferredRouteOverrideAndStart(mode)
+                        },
+                        onStartMonitor = {
+                            if (runsInEmulator || microphoneGranted) {
+                                hearWellViewModel.startMonitor()
+                            } else {
+                                pendingStartMode = AudioEngineMode.MONITOR
+                                permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                            }
+                        },
+                        onStartAmplify = {
+                            if (runsInEmulator || microphoneGranted) {
+                                hearWellViewModel.startAmplify()
+                            } else {
+                                pendingStartMode = AudioEngineMode.AMPLIFY
+                                permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                            }
+                        },
+                        onStopAudioEngine = hearWellViewModel::stopAudioEngine,
                         onShareSummary = { summary ->
                             shareText(
                                 mimeType = "text/plain",
@@ -99,18 +136,13 @@ class MainActivity : ComponentActivity() {
                                 chooserTitle = "Share JSON export",
                             )
                         },
-                        onToggleAudioEngine = {
-                            if (microphoneGranted) {
-                                hearWellViewModel.toggleAudioEngine()
-                            } else {
-                                permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                            }
-                        },
+                        onToggleAudioEngine = hearWellViewModel::toggleAudioEngine,
                         onCycleAudioEngineMode = hearWellViewModel::cycleAudioEngineMode,
                         onComfortLevelChange = hearWellViewModel::updateComfortLevel,
                         onSelfTestBandChange = hearWellViewModel::updateSelfTestBand,
                         onReviewBandChange = hearWellViewModel::updateReviewBand,
                         onSelfTestSpeechFocusChange = hearWellViewModel::updateSelfTestSpeechFocus,
+                        onResultSourceChange = hearWellViewModel::updateResultSource,
                         onSelfTestTransducerTypeChange = hearWellViewModel::updateSelfTestTransducerType,
                         onRetestReasonChange = hearWellViewModel::updateRetestReason,
                         onRetestReasonNoteChange = hearWellViewModel::updateRetestReasonNote,
@@ -124,10 +156,12 @@ class MainActivity : ComponentActivity() {
                         onPreviousSelfTestStep = hearWellViewModel::previousSelfTestStep,
                         onOpenSelfTestReview = hearWellViewModel::openSelfTestReview,
                         onBackFromSelfTestReview = hearWellViewModel::returnToSelfTestEditing,
+                        onDiscardManualAudiogramDraft = hearWellViewModel::discardManualAudiogramDraft,
                         onRevertReviewEdits = hearWellViewModel::revertReviewEdits,
                         onDiscardSelfTestDraft = hearWellViewModel::discardSelfTestDraft,
                         onPromoteHistoryResult = hearWellViewModel::promoteSelectedHistoryResult,
                         onCompleteSelfTest = hearWellViewModel::completeSelfTest,
+                        onSaveManualAudiogram = hearWellViewModel::saveManualAudiogramEntry,
                     )
                 }
             }

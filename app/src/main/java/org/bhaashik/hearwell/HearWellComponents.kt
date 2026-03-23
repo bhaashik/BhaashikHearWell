@@ -36,10 +36,19 @@ import org.bhaashik.hearwell.model.EarThresholds
 import org.bhaashik.hearwell.model.FittingSource
 import org.bhaashik.hearwell.model.HearingProfile
 import org.bhaashik.hearwell.model.ListeningExperience
+import org.bhaashik.hearwell.model.ResultSource
 import org.bhaashik.hearwell.model.RetestReason
+import org.bhaashik.hearwell.model.RouteRecommendation
+import org.bhaashik.hearwell.model.RouteClass
+import org.bhaashik.hearwell.model.PreferredRouteWarning
 import org.bhaashik.hearwell.model.SelfTestResult
 import org.bhaashik.hearwell.model.TestBand
 import org.bhaashik.hearwell.model.TransducerType
+import org.bhaashik.hearwell.model.amplifyDeviceLabel
+import org.bhaashik.hearwell.model.displayLabel
+import org.bhaashik.hearwell.model.earphoneLabel
+import org.bhaashik.hearwell.model.phoneLabel
+import org.bhaashik.hearwell.model.referenceDeviceLabel
 import org.bhaashik.hearwell.ui.theme.BhaashikHearWellTheme
 
 internal data class ModeCard(
@@ -87,10 +96,53 @@ internal fun HeroCard(
 }
 
 @Composable
+internal fun EmulatorBannerCard(
+    onResetDemoData: () -> Unit,
+) {
+    Card(
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = "Emulator demo mode",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                text = "This build is using a simulated audio path and seeded demo data so the fitting, route, and reporting flows can be tested in an Android emulator.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            OutlinedButton(
+                onClick = onResetDemoData,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Reset demo data")
+            }
+        }
+    }
+}
+
+@Composable
 internal fun EngineCard(
     state: AudioEngineState,
-    onToggleEngine: () -> Unit,
-    onCycleMode: (() -> Unit)?,
+    onStartMonitor: () -> Unit,
+    onStartAmplify: () -> Unit,
+    onStopEngine: () -> Unit,
+    monitorRecommendation: RouteRecommendation? = null,
+    amplifyRecommendation: RouteRecommendation? = null,
+    preferredMonitorWarning: PreferredRouteWarning? = null,
+    preferredAmplifyWarning: PreferredRouteWarning? = null,
+    requiresPreferredMonitorOverride: Boolean = false,
+    requiresPreferredAmplifyOverride: Boolean = false,
+    onConfirmPreferredMonitorOverride: (() -> Unit)? = null,
+    onConfirmPreferredAmplifyOverride: (() -> Unit)? = null,
 ) {
     InputCard {
         SectionTitle(
@@ -110,29 +162,108 @@ internal fun EngineCard(
             },
             modifier = Modifier.fillMaxWidth(),
         )
+        monitorRecommendation?.let { recommendation ->
+            StatusBadge(
+                label = "Monitor recommendation",
+                value = recommendation.label,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Text(
+                text = recommendation.detail,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        amplifyRecommendation?.let { recommendation ->
+            StatusBadge(
+                label = "Amplify recommendation",
+                value = recommendation.label,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Text(
+                text = recommendation.detail,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        preferredMonitorWarning?.let { warning ->
+            StatusBadge(
+                label = warning.title,
+                value = "Switch recommended",
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Text(
+                text = warning.detail,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Text(
+                text = warning.actionHint,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            if (requiresPreferredMonitorOverride && onConfirmPreferredMonitorOverride != null) {
+                OutlinedButton(
+                    onClick = onConfirmPreferredMonitorOverride,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Start monitor anyway")
+                }
+            }
+        }
+        preferredAmplifyWarning?.let { warning ->
+            StatusBadge(
+                label = warning.title,
+                value = "Switch recommended",
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Text(
+                text = warning.detail,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Text(
+                text = warning.actionHint,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            if (requiresPreferredAmplifyOverride && onConfirmPreferredAmplifyOverride != null) {
+                OutlinedButton(
+                    onClick = onConfirmPreferredAmplifyOverride,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Start live assist anyway")
+                }
+            }
+        }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Button(
-                onClick = onToggleEngine,
-                modifier = Modifier.weight(1f),
-            ) {
-                Text(
-                    when {
-                        !state.microphonePermissionGranted -> "Allow microphone"
-                        state.isRunning -> "Stop engine"
-                        else -> "Start engine"
-                    },
-                )
-            }
-            if (onCycleMode != null) {
+            if (state.isRunning) {
+                Button(
+                    onClick = onStopEngine,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text("Stop engine")
+                }
                 OutlinedButton(
-                    onClick = onCycleMode,
+                    onClick = if (state.mode == AudioEngineMode.MONITOR) onStartAmplify else onStartMonitor,
                     enabled = state.microphonePermissionGranted,
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text("Cycle mode")
+                    Text(if (state.mode == AudioEngineMode.MONITOR) "Switch to amplify" else "Switch to monitor")
+                }
+            } else {
+                OutlinedButton(
+                    onClick = onStartMonitor,
+                    enabled = state.microphonePermissionGranted,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(if (state.microphonePermissionGranted) "Start monitor" else "Allow microphone")
+                }
+                Button(
+                    onClick = onStartAmplify,
+                    enabled = state.microphonePermissionGranted,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(if (state.microphonePermissionGranted) "Start amplify" else "Allow microphone")
                 }
             }
         }
@@ -144,6 +275,26 @@ internal fun EngineCard(
             },
             style = MaterialTheme.typography.bodyMedium,
         )
+        if (state.microphonePermissionGranted) {
+            Text(
+                text = state.routePolicyLabel,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            FactLine("Monitor route", if (state.monitorAllowed) "Allowed" else "Blocked")
+            Text(
+                text = state.monitorPolicyLabel,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            FactLine("Amplify route", if (state.amplifyAllowed) "Allowed" else "Blocked")
+            Text(
+                text = state.amplifyPolicyLabel,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Text(
+                text = "Backend: ${state.backendLabel} • Sample rate: ${state.sampleRateHz} Hz • Burst: ${state.framesPerBurst} • Xruns: ${state.xRunCount}",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
         LevelMeter("Input level", state.inputLevelPercent)
         LevelMeter("Output level", state.outputLevelPercent)
     }
@@ -190,7 +341,28 @@ internal fun ProfileFactsCard(profile: HearingProfile) {
         FactLine("Fitting source", sourceLabel(profile.fittingSource))
         FactLine("Preferred mode", modeLabel(profile.preferredMode))
         FactLine("Self-test", if (profile.selfTestResult == null) "Not completed yet" else "Completed")
+        FactLine("Preferred monitor", profile.preferredMonitorRouteClass?.let(::preferredRouteClassLabel) ?: "Not selected")
+        FactLine("Preferred amplify", profile.preferredAmplifyRouteClass?.let(::preferredRouteClassLabel) ?: "Not selected")
+        profile.testRigPreset?.let { preset ->
+            FactLine("Test rig", preset.displayLabel())
+            FactLine("Phone", preset.phoneLabel())
+            FactLine("Amplify rig", preset.amplifyDeviceLabel())
+            FactLine("Reference source", preset.referenceDeviceLabel())
+            FactLine("Earphones", preset.earphoneLabel())
+        }
+        FactLine("Route validations", profile.routeValidationHistory.size.toString())
     }
+}
+
+private fun preferredRouteClassLabel(routeClass: RouteClass): String = when (routeClass) {
+    RouteClass.WIRED -> "Wired"
+    RouteClass.USB_HEADSET -> "USB headset"
+    RouteClass.USB_DAC -> "USB DAC"
+    RouteClass.BLUETOOTH_CLASSIC -> "Classic Bluetooth"
+    RouteClass.BLUETOOTH_LE_HEADSET -> "Bluetooth LE headset"
+    RouteClass.BLUETOOTH_LE_BROADCAST -> "Bluetooth LE broadcast"
+    RouteClass.BUILT_IN_SPEAKER -> "Built-in speaker"
+    RouteClass.UNKNOWN -> "Unknown"
 }
 
 @Composable
@@ -441,6 +613,7 @@ private fun HearWellPreview() {
                 fittingSource = FittingSource.SELF_TEST,
                 preferredMode = ControlMode.ADVANCED,
                 selfTestResult = SelfTestResult(
+                    resultSource = ResultSource.SELF_TEST,
                     calibration = ComfortCalibration(comfortLevel = 28),
                     leftEar = EarThresholds(34, 42, 54, 58),
                     rightEar = EarThresholds(31, 39, 48, 52),
@@ -465,15 +638,24 @@ private fun HearWellPreview() {
                 microphonePermissionGranted = true,
                 presetLabel = "Adaptive clarity",
                 routeLabel = "Speech-weighted monitor",
+                routePolicyLabel = "Bluetooth LE route allows live assist, but latency should still be validated on-device.",
+                liveAssistAllowed = true,
+                backendLabel = "Oboe",
                 latencyMs = 52,
+                sampleRateHz = 48_000,
+                framesPerBurst = 192,
+                xRunCount = 0,
                 inputLevelPercent = 41,
                 outputLevelPercent = 57,
                 statusText = "Running simulated speech-first amplification.",
             ),
+            isEmulator = false,
             onOpenProfile = {},
             onOpenSelfTest = {},
-            onToggleAudioEngine = {},
-            onCycleAudioEngineMode = {},
+            onResetEmulatorDemoData = {},
+            onStartMonitor = {},
+            onStartAmplify = {},
+            onStopAudioEngine = {},
         )
     }
 }

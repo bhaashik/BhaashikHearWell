@@ -46,18 +46,33 @@
 - The app must fail safe if permissions, earphones, or calibration assumptions are missing.
 - User-entered values need bounds checking to avoid dangerous amplification.
 
-## Initial code structure
+## Current code structure
 
-- `app/src/main/java/.../MainActivity.kt`: entry point and scaffold UI.
-- `ui/theme/*`: initial visual system for Compose.
-- `docs/product-spec.md`: product definition.
-- `docs/system-architecture.md`: engineering direction for the signal pipeline.
+- `app/src/main/java/org/bhaashik/hearwell/MainActivity.kt`: Android entry point and permission/share wiring
+- `app/src/main/java/org/bhaashik/hearwell/HearWellViewModel.kt`: state, navigation, audio control, and profile orchestration
+- `app/src/main/java/org/bhaashik/hearwell/HearWellScreens.kt`: screen composition and feature routing
+- `app/src/main/java/org/bhaashik/hearwell/HearWellComponents.kt`: reusable UI cards and summaries
+- `app/src/main/java/org/bhaashik/hearwell/audio/*`: realtime engine, fake engine, tone player, JNI bridge
+- `app/src/main/java/org/bhaashik/hearwell/data/*`: DataStore persistence
+- `app/src/main/java/org/bhaashik/hearwell/model/*`: profile, result, route, and validation models
+- `app/src/main/java/org/bhaashik/hearwell/selftest/*`: self-test draft and review UI
+
+## Current architecture status
+
+Already implemented:
+
+- app shell and navigation
+- persisted hearing profile
+- self-test and manual audiogram flow
+- report/export flow
+- native audio engine bridge
+- DSP baseline with multiband gain, WDRC, and limiter
+- route validation and preferred-route policy
+- emulator-safe fake-engine fallback
 
 ## Next implementation milestones
 
-1. Add onboarding and permission flow.
-2. Add hearing profile data model and local persistence.
-3. Introduce a fake audio-engine interface with testable states.
-4. Implement guided hearing self-test screens.
-5. Replace placeholder dashboard cards with real feature navigation.
-
+1. Add listening programs and per-program DSP parameters.
+2. Improve safety behavior, especially feedback-risk mitigation.
+3. Expand physical-route validation across wired, USB DAC, and Bluetooth cases.
+4. Tighten diagnostics and operator workflow around validation.

@@ -2,6 +2,23 @@
 
 All meaningful project updates should be recorded here at commit time.
 
+## [Unreleased]
+
+### Added
+
+- reference hardware test-rig preset for `Samsung Galaxy S21 FE`, `FiiO E10K`, `FiiO X5 2nd Gen`, and `SoundMagic E11C`
+- profile action to apply the current Fiio/Galaxy validation preset
+- maintained docs baseline:
+  - `docs/quickstart.md`
+  - `docs/usage-help.md`
+  - `docs/testing-guide.md`
+
+### Changed
+
+- seeded self-test and manual-audiogram drafts from the saved test-rig preset
+- persisted test-rig preset selection in the hearing profile
+- refreshed `README.md`, `docs/current-status.md`, `docs/product-spec.md`, and `docs/system-architecture.md` to reflect the current codebase state
+
 ## [0.5.0] - 2026-03-22
 
 ### Added

@@ -226,19 +226,6 @@ private:
     std::atomic<int> mStatusCode{0};
     std::string mBackendLabel{"Oboe"};
     std::string mStatusMessage{"Native Oboe engine idle."};
-
-    mutable std::mutex mMutex;
-    std::shared_ptr<oboe::AudioStream> mInputStream;
-    std::shared_ptr<oboe::AudioStream> mOutputStream;
-    std::vector<float> mReadBuffer;
-    std::vector<dsp::BiquadFilter> mEqBands;
-
-    std::atomic<bool> mRunning{false};
-    std::atomic<int> mSampleRateHz{0};
-    std::atomic<int> mFramesPerBurst{0};
-    std::atomic<int> mStatusCode{0};
-    std::string mBackendLabel{"Oboe"};
-    std::string mStatusMessage{"Native Oboe engine idle."};
 };
 
 NativeEngine* fromHandle(jlong handle) {

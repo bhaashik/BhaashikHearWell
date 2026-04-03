@@ -4,6 +4,11 @@
 
 namespace dsp {
 
+namespace {
+// Define PI here for portability, as M_PI is not in the C++ standard.
+constexpr float kPi = 3.14159265358979323846f;
+}
+
 // A single biquad filter section, based on the Audio EQ Cookbook by Robert Bristow-Johnson.
 // https://www.w3.org/TR/audio-eq-cookbook/
 class BiquadFilter {
@@ -17,7 +22,7 @@ public:
         float q,
         float gainDb
     ) {
-        const float w0 = 2.0f * M_PI * centerFrequency / sampleRate;
+        const float w0 = 2.0f * kPi * centerFrequency / sampleRate;
         const float cos_w0 = std::cos(w0);
         const float sin_w0 = std::sin(w0);
         const float alpha = sin_w0 / (2.0f * q);

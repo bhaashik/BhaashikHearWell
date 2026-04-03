@@ -105,6 +105,7 @@ public:
             static_cast<jint>(0),
             static_cast<jint>(0),
             static_cast<jint>(0),
+            static_cast<jint>(0),
             backend,
             static_cast<jint>(mStatusCode.load()),
             status

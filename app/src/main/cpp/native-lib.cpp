@@ -1,8 +1,10 @@
 #include <jni.h>
 #include <oboe/Oboe.h>
+#include "BiquadFilter.h"
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -11,16 +13,21 @@
 namespace {
 
 constexpr int32_t kChannelCount = 1;
+constexpr int kEqBandCount = 4;
+constexpr float kEqBandFrequencies[kEqBandCount] = {500.0f, 1000.0f, 2000.0f, 4000.0f};
+constexpr float kEqBandQ = 1.2f;
 
 class NativeEngine : public oboe::AudioStreamDataCallback, public oboe::AudioStreamErrorCallback {
 public:
-    NativeEngine() = default;
+    NativeEngine() {
+        mEqBands.resize(kEqBandCount);
+    }
 
     ~NativeEngine() override {
         stop();
     }
 
-    bool start() {
+    bool start(const float* bandGainsDb) {
         std::lock_guard<std::mutex> lock(mMutex);
         stopLocked();
 
@@ -62,6 +69,8 @@ public:
         mFramesPerBurst.store(mOutputStream->getFramesPerBurst());
         mBackendLabel = std::string("Oboe/") + oboe::convertToText(mOutputStream->getAudioApi());
 
+        updateBandsLocked(bandGainsDb);
+
         if (mInputStream->requestStart() != oboe::Result::OK) {
             failLocked("Unable to start Oboe input stream.");
             return false;
@@ -80,8 +89,10 @@ public:
         stopLocked();
     }
 
-    void setMode() {
-        // No-op for now.
+    void setMode(const float* bandGainsDb) {
+        std::lock_guard<std::mutex> lock(mMutex);
+        if (!mRunning.load()) return;
+        updateBandsLocked(bandGainsDb);
     }
 
     jobject snapshot(JNIEnv* env) const {
@@ -138,7 +149,11 @@ public:
 
         const int32_t framesRead = readResult ? readResult.value() : 0;
         for (int32_t index = 0; index < numFrames; ++index) {
-            output[index] = index < framesRead ? mReadBuffer[static_cast<size_t>(index)] : 0.0f;
+            float sample = index < framesRead ? mReadBuffer[static_cast<size_t>(index)] : 0.0f;
+            for (auto& band : mEqBands) {
+                sample = band.process(sample);
+            }
+            output[index] = sample;
         }
 
         return oboe::DataCallbackResult::Continue;
@@ -169,6 +184,9 @@ private:
             mOutputStream->close();
             mOutputStream.reset();
         }
+        for (auto& band : mEqBands) {
+            band.reset();
+        }
         mRunning.store(false);
         mSampleRateHz.store(0);
         mFramesPerBurst.store(0);
@@ -183,10 +201,23 @@ private:
         stopLocked();
     }
 
+    void updateBandsLocked(const float* bandGainsDb) {
+        if (mSampleRateHz.load() <= 0) return;
+        for (int i = 0; i < kEqBandCount; ++i) {
+            mEqBands[i].setPeakingEq(
+                static_cast<float>(mSampleRateHz.load()),
+                kEqBandFrequencies[i],
+                kEqBandQ,
+                bandGainsDb[i]
+            );
+        }
+    }
+
     mutable std::mutex mMutex;
     std::shared_ptr<oboe::AudioStream> mInputStream;
     std::shared_ptr<oboe::AudioStream> mOutputStream;
     std::vector<float> mReadBuffer;
+    std::vector<dsp::BiquadFilter> mEqBands;
 
     std::atomic<bool> mRunning{false};
     std::atomic<int> mSampleRateHz{0};
@@ -214,18 +245,25 @@ Java_org_bhaashik_hearwell_audio_NativeAudioBridge_nativeDestroyEngine(JNIEnv*, 
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_org_bhaashik_hearwell_audio_NativeAudioBridge_nativeStart(
-    JNIEnv* /* env */,
+    JNIEnv* env,
     jobject,
     jlong handle,
     jint /* modeOrdinal */,
-    jfloatArray /* bandGainsDb */,
+    jfloatArray bandGainsDb,
     jfloat /* compressionThreshold */,
     jfloat /* compressionRatio */,
     jfloat /* limiterCeiling */
 ) {
     auto* engine = fromHandle(handle);
     if (engine == nullptr) return static_cast<jboolean>(false);
-    return static_cast<jboolean>(engine->start());
+
+    jfloat* gains = env->GetFloatArrayElements(bandGainsDb, nullptr);
+    if (gains == nullptr) return static_cast<jboolean>(false);
+
+    const bool result = engine->start(gains);
+
+    env->ReleaseFloatArrayElements(bandGainsDb, gains, JNI_ABORT);
+    return static_cast<jboolean>(result);
 }
 
 extern "C" JNIEXPORT void JNICALL
@@ -238,18 +276,21 @@ Java_org_bhaashik_hearwell_audio_NativeAudioBridge_nativeStop(JNIEnv*, jobject, 
 
 extern "C" JNIEXPORT void JNICALL
 Java_org_bhaashik_hearwell_audio_NativeAudioBridge_nativeSetMode(
-    JNIEnv* /* env */,
+    JNIEnv* env,
     jobject,
     jlong handle,
     jint /* modeOrdinal */,
-    jfloatArray /* bandGainsDb */,
+    jfloatArray bandGainsDb,
     jfloat /* compressionThreshold */,
     jfloat /* compressionRatio */,
     jfloat /* limiterCeiling */
 ) {
     auto* engine = fromHandle(handle);
     if (engine != nullptr) {
-        engine->setMode();
+        jfloat* gains = env->GetFloatArrayElements(bandGainsDb, nullptr);
+        if (gains == nullptr) return;
+        engine->setMode(gains);
+        env->ReleaseFloatArrayElements(bandGainsDb, gains, JNI_ABORT);
     }
 }
 

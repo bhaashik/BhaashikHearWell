@@ -2,6 +2,7 @@
 #include <oboe/Oboe.h>
 #include "BiquadFilter.h"
 #include "Compressor.h"
+#include "Limiter.h"
 
 #include <algorithm>
 #include <atomic>
@@ -28,7 +29,7 @@ public:
         stop();
     }
 
-    bool start(const float* bandGainsDb, float compressionThresholdDb, float compressionRatio) {
+    bool start(const float* bandGainsDb, float compressionThresholdDb, float compressionRatio, float limiterCeilingDb) {
         std::lock_guard<std::mutex> lock(mMutex);
         stopLocked();
 
@@ -72,6 +73,7 @@ public:
 
         updateBandsLocked(bandGainsDb);
         updateCompressorLocked(compressionThresholdDb, compressionRatio);
+        updateLimiterLocked(limiterCeilingDb);
 
         if (mInputStream->requestStart() != oboe::Result::OK) {
             failLocked("Unable to start Oboe input stream.");
@@ -91,11 +93,12 @@ public:
         stopLocked();
     }
 
-    void setMode(const float* bandGainsDb, float compressionThresholdDb, float compressionRatio) {
+    void setMode(const float* bandGainsDb, float compressionThresholdDb, float compressionRatio, float limiterCeilingDb) {
         std::lock_guard<std::mutex> lock(mMutex);
         if (!mRunning.load()) return;
         updateBandsLocked(bandGainsDb);
         updateCompressorLocked(compressionThresholdDb, compressionRatio);
+        updateLimiterLocked(limiterCeilingDb);
     }
 
     jobject snapshot(JNIEnv* env) const {
@@ -164,6 +167,7 @@ public:
                 sample = band.process(sample);
             }
             sample = mCompressor.process(sample);
+            sample = mLimiter.process(sample);
             output[index] = sample;
         }
 
@@ -199,6 +203,7 @@ private:
             band.reset();
         }
         mCompressor.reset();
+        mLimiter.reset();
         mRunning.store(false);
         mSampleRateHz.store(0);
         mFramesPerBurst.store(0);
@@ -234,12 +239,21 @@ private:
         );
     }
 
+    void updateLimiterLocked(float ceilingDb) {
+        if (mSampleRateHz.load() <= 0) return;
+        mLimiter.setParameters(
+            static_cast<float>(mSampleRateHz.load()),
+            ceilingDb
+        );
+    }
+
     mutable std::mutex mMutex;
     std::shared_ptr<oboe::AudioStream> mInputStream;
     std::shared_ptr<oboe::AudioStream> mOutputStream;
     std::vector<float> mReadBuffer;
     std::vector<dsp::BiquadFilter> mEqBands;
     dsp::Compressor mCompressor;
+    dsp::Limiter mLimiter;
 
     std::atomic<bool> mRunning{false};
     std::atomic<int> mSampleRateHz{0};
@@ -274,7 +288,7 @@ Java_org_bhaashik_hearwell_audio_NativeAudioBridge_nativeStart(
     jfloatArray bandGainsDb,
     jfloat compressionThreshold,
     jfloat compressionRatio,
-    jfloat /* limiterCeiling */
+    jfloat limiterCeiling
 ) {
     auto* engine = fromHandle(handle);
     if (engine == nullptr) return static_cast<jboolean>(false);
@@ -282,7 +296,7 @@ Java_org_bhaashik_hearwell_audio_NativeAudioBridge_nativeStart(
     jfloat* gains = env->GetFloatArrayElements(bandGainsDb, nullptr);
     if (gains == nullptr) return static_cast<jboolean>(false);
 
-    const bool result = engine->start(gains, compressionThreshold, compressionRatio);
+    const bool result = engine->start(gains, compressionThreshold, compressionRatio, limiterCeiling);
 
     env->ReleaseFloatArrayElements(bandGainsDb, gains, JNI_ABORT);
     return static_cast<jboolean>(result);
@@ -305,13 +319,13 @@ Java_org_bhaashik_hearwell_audio_NativeAudioBridge_nativeSetMode(
     jfloatArray bandGainsDb,
     jfloat compressionThreshold,
     jfloat compressionRatio,
-    jfloat /* limiterCeiling */
+    jfloat limiterCeiling
 ) {
     auto* engine = fromHandle(handle);
     if (engine != nullptr) {
         jfloat* gains = env->GetFloatArrayElements(bandGainsDb, nullptr);
         if (gains == nullptr) return;
-        engine->setMode(gains, compressionThreshold, compressionRatio);
+        engine->setMode(gains, compressionThreshold, compressionRatio, limiterCeiling);
         env->ReleaseFloatArrayElements(bandGainsDb, gains, JNI_ABORT);
     }
 }

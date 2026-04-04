@@ -119,7 +119,7 @@ public:
             snapshotClass,
             constructor,
             static_cast<jboolean>(mRunning.load()),
-            static_cast<jboolean>(mRunning.load()),
+            static_cast<jboolean>(mInputStream != nullptr),
             static_cast<jint>(mSampleRateHz.load()),
             static_cast<jint>(mFramesPerBurst.load()),
             static_cast<jint>(0),

@@ -101,11 +101,17 @@ public:
     jobject snapshot(JNIEnv* env) const {
         std::lock_guard<std::mutex> lock(mMutex);
         jclass snapshotClass = env->FindClass("org/bhaashik/hearwell/audio/NativeEngineSnapshot");
+        if (snapshotClass == nullptr) {
+            return nullptr;
+        }
         jmethodID constructor = env->GetMethodID(
             snapshotClass,
             "<init>",
             "(ZZIIIIIILjava/lang/String;ILjava/lang/String;)V"
         );
+        if (constructor == nullptr) {
+            return nullptr;
+        }
 
         jstring backend = env->NewStringUTF(mBackendLabel.c_str());
         jstring status = env->NewStringUTF(mStatusMessage.c_str());

@@ -75,10 +75,7 @@ class AndroidAudioEngine(
 
         nativeBridge.setMode(
             currentMode,
-            bandGainProfile(profile),
-            compressionThreshold(profile),
-            compressionRatio(profile),
-            limiterCeiling(profile),
+            audioProcessingProfileFor(profile),
         )
         refreshState(profile)
     }
@@ -186,10 +183,7 @@ class AndroidAudioEngine(
         currentMode = nextMode
         nativeBridge.setMode(
             nextMode,
-            bandGainProfile(profile),
-            compressionThreshold(profile),
-            compressionRatio(profile),
-            limiterCeiling(profile),
+            audioProcessingProfileFor(profile),
         )
         refreshState(profile)
     }
@@ -211,12 +205,10 @@ class AndroidAudioEngine(
         }
 
         currentMode = mode
+        val processingProfile = audioProcessingProfileFor(profile)
         val started = nativeBridge.start(
             mode,
-            bandGainProfile(profile),
-            compressionThreshold(profile),
-            compressionRatio(profile),
-            limiterCeiling(profile),
+            processingProfile,
         )
         if (!started) {
             mutableState.value = errorState("The Oboe engine could not start. Another app may already own the microphone or route.")
@@ -245,6 +237,7 @@ class AndroidAudioEngine(
             mutableState.value = errorState("Native audio engine did not return diagnostics.")
             return
         }
+        val processingProfile = audioProcessingProfileFor(profile)
 
         val captureState = when {
             !mutableState.value.microphonePermissionGranted -> AudioCaptureState.NEEDS_PERMISSION
@@ -259,7 +252,7 @@ class AndroidAudioEngine(
             mode = if (snapshot.running) currentMode else AudioEngineMode.OFF,
             captureState = captureState,
             microphonePermissionGranted = mutableState.value.microphonePermissionGranted,
-            presetLabel = audioPresetLabel(profile),
+            presetLabel = processingProfile.presetLabel,
             routeClass = routePolicy.routeClass,
             routeLabel = routePolicy.routeLabel,
             routePolicyLabel = routePolicy.policyLabel,
@@ -269,74 +262,32 @@ class AndroidAudioEngine(
             monitorPolicyLabel = routePolicy.monitorPolicyLabel,
             amplifyPolicyLabel = routePolicy.amplifyPolicyLabel,
             backendLabel = snapshot.backendLabel,
+            processingSummary = processingProfile.processingSummary,
+            tuningSummary = processingProfile.tuningSummary,
             latencyMs = snapshot.latencyMs,
             sampleRateHz = snapshot.sampleRateHz,
             framesPerBurst = snapshot.framesPerBurst,
             xRunCount = snapshot.xRunCount,
             inputLevelPercent = snapshot.inputLevelPercent,
             outputLevelPercent = snapshot.outputLevelPercent,
-            statusText = statusFor(currentMode, profile, routePolicy, snapshot.statusMessage),
+            statusText = statusFor(currentMode, processingProfile, routePolicy, snapshot.statusMessage),
         )
     }
 
     private fun statusFor(
         mode: AudioEngineMode,
-        profile: HearingProfile,
+        processingProfile: AudioProcessingProfile,
         routePolicy: RoutePolicy,
         nativeStatus: String,
     ): String {
         val baseText = when (mode) {
             AudioEngineMode.OFF -> "Engine idle until listening starts."
-            AudioEngineMode.MONITOR -> "Running native low-latency monitor mode through ${routePolicy.routeLabel}."
-            AudioEngineMode.AMPLIFY -> {
-                "Running native low-latency amplification with multiband gain, WDRC at ${"%.1f".format(compressionRatio(profile))}:1, and a comfort-aware output ceiling near ${"%.0f".format(limiterCeiling(profile) * 100)}% through ${routePolicy.routeLabel}."
-            }
+            AudioEngineMode.MONITOR -> "${processingProfile.monitorStatusText} Route: ${routePolicy.routeLabel}."
+            AudioEngineMode.AMPLIFY -> "${processingProfile.amplifyStatusText} Route: ${routePolicy.routeLabel}."
         }
         val policyText = if (routePolicy.liveAssistAllowed) routePolicy.policyLabel else " ${routePolicy.policyLabel}"
         val withPolicy = if (nativeStatus.isBlank()) "$baseText $policyText" else "$baseText $nativeStatus $policyText"
         return withPolicy.trim()
-    }
-
-    private fun bandGainProfile(profile: HearingProfile): FloatArray {
-        val result = profile.selfTestResult
-        val speechBias = ((result?.speechFocus ?: 50) - 50) / 50f
-        val low = (result?.bandBoostDb(TestBand.LOW_500) ?: 3).toFloat().coerceIn(0f, 12f)
-        val mid = (result?.bandBoostDb(TestBand.MID_1000) ?: 4).toFloat().coerceIn(0f, 12f)
-        val presence = ((result?.bandBoostDb(TestBand.PRESENCE_2000) ?: 5) + (speechBias * 1.5f)).coerceIn(0f, 12f)
-        val speech = ((result?.bandBoostDb(TestBand.SPEECH_4000) ?: 6) + (speechBias * 2f)).coerceIn(0f, 12f)
-        return floatArrayOf(low, mid, presence, speech)
-    }
-
-    private fun limiterCeiling(profile: HearingProfile): Float {
-        val result = profile.selfTestResult ?: return 0.78f
-        val comfortNormalized = (result.calibration.comfortLevel / 100f).coerceIn(0f, 1f)
-        val transducerAllowance = when (result.transducerType) {
-            TransducerType.WIRED_EARPHONES -> 0.06f
-            TransducerType.WIRED_HEADPHONES -> 0.08f
-            TransducerType.BLUETOOTH_EARPHONES -> 0.03f
-            TransducerType.PHONE_SPEAKER -> 0.0f
-            TransducerType.OTHER -> 0.04f
-        }
-        return (0.52f + (comfortNormalized * 0.26f) + transducerAllowance).coerceIn(0.55f, 0.86f)
-    }
-
-    private fun compressionThreshold(profile: HearingProfile): Float {
-        val result = profile.selfTestResult ?: return 0.24f
-        val comfortNormalized = (result.calibration.comfortLevel / 100f).coerceIn(0f, 1f)
-        val speechBias = ((result.speechFocus - 50) / 50f).coerceIn(-1f, 1f)
-        return (0.18f + (comfortNormalized * 0.12f) - (speechBias * 0.03f)).coerceIn(0.14f, 0.34f)
-    }
-
-    private fun compressionRatio(profile: HearingProfile): Float {
-        val result = profile.selfTestResult ?: return 2.2f
-        val averageBoost = (
-            result.bandBoostDb(TestBand.LOW_500) +
-                result.bandBoostDb(TestBand.MID_1000) +
-                result.bandBoostDb(TestBand.PRESENCE_2000) +
-                result.bandBoostDb(TestBand.SPEECH_4000)
-            ) / 4f
-        val speechBias = ((result.speechFocus - 50) / 50f).coerceIn(-1f, 1f)
-        return (1.8f + (averageBoost / 8f) + (speechBias * 0.35f)).coerceIn(1.8f, 3.2f)
     }
 
     private fun currentRoutePolicy(): RoutePolicy {
@@ -451,6 +402,8 @@ class AndroidAudioEngine(
             monitorPolicyLabel = currentRoutePolicy().monitorPolicyLabel,
             amplifyPolicyLabel = currentRoutePolicy().amplifyPolicyLabel,
             backendLabel = "Oboe",
+            processingSummary = mutableState.value.processingSummary,
+            tuningSummary = mutableState.value.tuningSummary,
             statusText = message,
         )
 }

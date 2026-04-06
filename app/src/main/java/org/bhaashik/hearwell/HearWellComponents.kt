@@ -294,6 +294,14 @@ internal fun EngineCard(
                 text = "Backend: ${state.backendLabel} • Sample rate: ${state.sampleRateHz} Hz • Burst: ${state.framesPerBurst} • Xruns: ${state.xRunCount}",
                 style = MaterialTheme.typography.bodyMedium,
             )
+            Text(
+                text = state.processingSummary,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Text(
+                text = state.tuningSummary,
+                style = MaterialTheme.typography.bodyMedium,
+            )
         }
         LevelMeter("Input level", state.inputLevelPercent)
         LevelMeter("Output level", state.outputLevelPercent)
@@ -385,9 +393,10 @@ internal fun SelfTestSummaryCard(result: SelfTestResult?) {
             FactLine("Left ear average", "${result.leftEar.average()}/100")
             FactLine("Right ear average", "${result.rightEar.average()}/100")
             FactLine("Comfort baseline", "${result.calibration.comfortLevel}/100")
-            FactLine("500 Hz boost", "+${result.bandBoostDb(TestBand.LOW_500)} dB")
-            FactLine("2 kHz boost", "+${result.bandBoostDb(TestBand.PRESENCE_2000)} dB")
-            FactLine("4 kHz boost", "+${result.bandBoostDb(TestBand.SPEECH_4000)} dB")
+            listOf(TestBand.LOW_250, TestBand.LOW_500, TestBand.MID_1000, TestBand.PRESENCE_2000, TestBand.SPEECH_4000, TestBand.BRILLIANCE_6000)
+                .forEach { band ->
+                    FactLine("${band.hzLabel} boost", "+${result.bandBoostDb(band)} dB")
+                }
             FactLine("Speech focus", "${result.speechFocus}/100")
             FactLine("Suggested boost", "+${result.recommendedBoostDb} dB")
             FactLine("Confidence", "${result.sessionConfidenceLabel()} (${result.sessionConfidenceScore()}/100)")
@@ -615,8 +624,8 @@ private fun HearWellPreview() {
                 selfTestResult = SelfTestResult(
                     resultSource = ResultSource.SELF_TEST,
                     calibration = ComfortCalibration(comfortLevel = 28),
-                    leftEar = EarThresholds(34, 42, 54, 58),
-                    rightEar = EarThresholds(31, 39, 48, 52),
+                    leftEar = EarThresholds(30, 34, 42, 54, 58, 62),
+                    rightEar = EarThresholds(28, 31, 39, 48, 52, 56),
                     speechFocus = 72,
                     recommendedBoostDb = 5,
                     transducerType = TransducerType.WIRED_EARPHONES,
@@ -628,7 +637,7 @@ private fun HearWellPreview() {
                     wiredDevicePreferred = true,
                     bluetoothDspDisabled = true,
                     testedAtEpochMillis = 1_742_500_000_000,
-                    schemaVersion = 1,
+                    schemaVersion = 2,
                 ),
             ),
             audioEngineState = AudioEngineState(
@@ -641,6 +650,8 @@ private fun HearWellPreview() {
                 routePolicyLabel = "Bluetooth LE route allows live assist, but latency should still be validated on-device.",
                 liveAssistAllowed = true,
                 backendLabel = "Oboe",
+                processingSummary = "Prototype chain: 6-band EQ -> WDRC -> limiter | Bands 250=2 dB, 500=3 dB, 1k=4 dB, 2k=6 dB, 4k=7 dB, 6k=8 dB",
+                tuningSummary = "Threshold 26% full-scale | Ratio 2.4:1 | Ceiling 78% full-scale",
                 latencyMs = 52,
                 sampleRateHz = 48_000,
                 framesPerBurst = 192,

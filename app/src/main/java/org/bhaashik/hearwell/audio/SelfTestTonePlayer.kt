@@ -47,10 +47,12 @@ class SelfTestTonePlayer {
         val stereoSamples = ShortArray(frameCount * 2)
         val rampFrames = (sampleRate * 0.03).toInt()
         val frequency = when (band) {
+            TestBand.LOW_250 -> 250.0
             TestBand.LOW_500 -> 500.0
             TestBand.MID_1000 -> 1000.0
             TestBand.PRESENCE_2000 -> 2000.0
             TestBand.SPEECH_4000 -> 4000.0
+            TestBand.BRILLIANCE_6000 -> 6000.0
         }
 
         for (frame in 0 until frameCount) {

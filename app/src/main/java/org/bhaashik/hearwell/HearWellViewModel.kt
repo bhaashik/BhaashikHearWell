@@ -548,7 +548,7 @@ class HearWellViewModel(
             wiredDevicePreferred = draft.wiredDevicePreferred,
             bluetoothDspDisabled = draft.bluetoothDspDisabled,
             testedAtEpochMillis = Instant.now().toEpochMilli(),
-            schemaVersion = 1,
+            schemaVersion = 2,
         )
 
         viewModelScope.launch {
@@ -746,10 +746,12 @@ private fun normalizeEarThresholds(
     fun normalize(value: Int): Int = value.coerceIn(comfortLevel + 6, 100)
 
     return EarThresholds(
+        low250 = normalize(thresholds.low250),
         low500 = normalize(thresholds.low500),
         mid1000 = normalize(thresholds.mid1000),
         presence2000 = normalize(thresholds.presence2000),
         speech4000 = normalize(thresholds.speech4000),
+        brilliance6000 = normalize(thresholds.brilliance6000),
     )
 }
 
@@ -797,8 +799,8 @@ private fun emulatorDemoProfile(): HearingProfile {
     val result = SelfTestResult(
         resultSource = ResultSource.SELF_TEST,
         calibration = ComfortCalibration(comfortLevel = 30),
-        leftEar = EarThresholds(32, 40, 52, 58),
-        rightEar = EarThresholds(30, 37, 48, 54),
+        leftEar = EarThresholds(28, 32, 40, 52, 58, 62),
+        rightEar = EarThresholds(26, 30, 37, 48, 54, 58),
         speechFocus = 68,
         recommendedBoostDb = 5,
         transducerType = TransducerType.WIRED_EARPHONES,
@@ -810,7 +812,7 @@ private fun emulatorDemoProfile(): HearingProfile {
         wiredDevicePreferred = true,
         bluetoothDspDisabled = true,
         testedAtEpochMillis = Instant.now().toEpochMilli(),
-        schemaVersion = 1,
+        schemaVersion = 2,
     )
 
     return HearingProfile(

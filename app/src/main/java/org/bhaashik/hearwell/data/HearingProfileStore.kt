@@ -65,14 +65,18 @@ class HearingProfileStore(
             preferences[Keys.selfTestHistory] = encodeHistory(profile.selfTestHistory)
             preferences[Keys.routeValidationHistory] = encodeRouteValidationHistory(profile.routeValidationHistory)
             profile.selfTestResult?.let { selfTest ->
+                preferences[Keys.leftLow250] = selfTest.leftEar.low250
                 preferences[Keys.leftLow500] = selfTest.leftEar.low500
                 preferences[Keys.leftMid1000] = selfTest.leftEar.mid1000
                 preferences[Keys.leftPresence2000] = selfTest.leftEar.presence2000
                 preferences[Keys.leftSpeech4000] = selfTest.leftEar.speech4000
+                preferences[Keys.leftBrilliance6000] = selfTest.leftEar.brilliance6000
+                preferences[Keys.rightLow250] = selfTest.rightEar.low250
                 preferences[Keys.rightLow500] = selfTest.rightEar.low500
                 preferences[Keys.rightMid1000] = selfTest.rightEar.mid1000
                 preferences[Keys.rightPresence2000] = selfTest.rightEar.presence2000
                 preferences[Keys.rightSpeech4000] = selfTest.rightEar.speech4000
+                preferences[Keys.rightBrilliance6000] = selfTest.rightEar.brilliance6000
                 preferences[Keys.comfortLevel] = selfTest.calibration.comfortLevel
                 preferences[Keys.speechFocus] = selfTest.speechFocus
                 preferences[Keys.recommendedBoostDb] = selfTest.recommendedBoostDb
@@ -88,14 +92,18 @@ class HearingProfileStore(
                 preferences[Keys.testedAtEpochMillis] = selfTest.testedAtEpochMillis
                 preferences[Keys.schemaVersion] = selfTest.schemaVersion
             } ?: run {
+                preferences.remove(Keys.leftLow250)
                 preferences.remove(Keys.leftLow500)
                 preferences.remove(Keys.leftMid1000)
                 preferences.remove(Keys.leftPresence2000)
                 preferences.remove(Keys.leftSpeech4000)
+                preferences.remove(Keys.leftBrilliance6000)
+                preferences.remove(Keys.rightLow250)
                 preferences.remove(Keys.rightLow500)
                 preferences.remove(Keys.rightMid1000)
                 preferences.remove(Keys.rightPresence2000)
                 preferences.remove(Keys.rightSpeech4000)
+                preferences.remove(Keys.rightBrilliance6000)
                 preferences.remove(Keys.comfortLevel)
                 preferences.remove(Keys.speechFocus)
                 preferences.remove(Keys.recommendedBoostDb)
@@ -130,16 +138,20 @@ class HearingProfileStore(
         }
 
         val leftEar = thresholdsFromPreferences(
-            a = preferences[Keys.leftLow500],
-            b = preferences[Keys.leftMid1000],
-            c = preferences[Keys.leftPresence2000],
-            d = preferences[Keys.leftSpeech4000],
+            low250 = preferences[Keys.leftLow250],
+            low500 = preferences[Keys.leftLow500],
+            mid1000 = preferences[Keys.leftMid1000],
+            presence2000 = preferences[Keys.leftPresence2000],
+            speech4000 = preferences[Keys.leftSpeech4000],
+            brilliance6000 = preferences[Keys.leftBrilliance6000],
         )
         val rightEar = thresholdsFromPreferences(
-            a = preferences[Keys.rightLow500],
-            b = preferences[Keys.rightMid1000],
-            c = preferences[Keys.rightPresence2000],
-            d = preferences[Keys.rightSpeech4000],
+            low250 = preferences[Keys.rightLow250],
+            low500 = preferences[Keys.rightLow500],
+            mid1000 = preferences[Keys.rightMid1000],
+            presence2000 = preferences[Keys.rightPresence2000],
+            speech4000 = preferences[Keys.rightSpeech4000],
+            brilliance6000 = preferences[Keys.rightBrilliance6000],
         )
         val comfortLevel = preferences[Keys.comfortLevel]
         val speechFocus = preferences[Keys.speechFocus]
@@ -197,17 +209,21 @@ class HearingProfileStore(
     }
 
     private fun thresholdsFromPreferences(
-        a: Int?,
-        b: Int?,
-        c: Int?,
-        d: Int?,
+        low250: Int?,
+        low500: Int?,
+        mid1000: Int?,
+        presence2000: Int?,
+        speech4000: Int?,
+        brilliance6000: Int?,
     ): EarThresholds? {
-        if (a == null || b == null || c == null || d == null) return null
+        if (low500 == null || mid1000 == null || presence2000 == null || speech4000 == null) return null
         return EarThresholds(
-            low500 = a,
-            mid1000 = b,
-            presence2000 = c,
-            speech4000 = d,
+            low250 = low250 ?: low500,
+            low500 = low500,
+            mid1000 = mid1000,
+            presence2000 = presence2000,
+            speech4000 = speech4000,
+            brilliance6000 = brilliance6000 ?: speech4000,
         )
     }
 
@@ -220,14 +236,18 @@ class HearingProfileStore(
         val preferredLiveAssistRouteClass = stringPreferencesKey("preferred_live_assist_route_class")
         val preferredMonitorRouteClass = stringPreferencesKey("preferred_monitor_route_class")
         val preferredAmplifyRouteClass = stringPreferencesKey("preferred_amplify_route_class")
+        val leftLow250 = intPreferencesKey("left_low_250")
         val leftLow500 = intPreferencesKey("left_low_500")
         val leftMid1000 = intPreferencesKey("left_mid_1000")
         val leftPresence2000 = intPreferencesKey("left_presence_2000")
         val leftSpeech4000 = intPreferencesKey("left_speech_4000")
+        val leftBrilliance6000 = intPreferencesKey("left_brilliance_6000")
+        val rightLow250 = intPreferencesKey("right_low_250")
         val rightLow500 = intPreferencesKey("right_low_500")
         val rightMid1000 = intPreferencesKey("right_mid_1000")
         val rightPresence2000 = intPreferencesKey("right_presence_2000")
         val rightSpeech4000 = intPreferencesKey("right_speech_4000")
+        val rightBrilliance6000 = intPreferencesKey("right_brilliance_6000")
         val comfortLevel = intPreferencesKey("comfort_level")
         val speechFocus = intPreferencesKey("speech_focus")
         val recommendedBoostDb = intPreferencesKey("recommended_boost_db")
@@ -251,14 +271,18 @@ private fun encodeHistory(history: List<SelfTestResult>): String =
     history.joinToString(";") { result ->
         listOf(
             result.calibration.comfortLevel,
+            result.leftEar.low250,
             result.leftEar.low500,
             result.leftEar.mid1000,
             result.leftEar.presence2000,
             result.leftEar.speech4000,
+            result.leftEar.brilliance6000,
+            result.rightEar.low250,
             result.rightEar.low500,
             result.rightEar.mid1000,
             result.rightEar.presence2000,
             result.rightEar.speech4000,
+            result.rightEar.brilliance6000,
             result.speechFocus,
             result.recommendedBoostDb,
             encodeValue(result.resultSource.name),
@@ -281,41 +305,84 @@ private fun decodeHistory(encoded: String): List<SelfTestResult> =
         .mapNotNull { record ->
             if (record.isBlank()) return@mapNotNull null
             val parts = record.split(",")
-            if (parts.size != 13 && parts.size != 16 && parts.size != 19 && parts.size != 21 && parts.size != 22) return@mapNotNull null
+            if (parts.size !in setOf(13, 16, 19, 21, 22, 26)) return@mapNotNull null
             runCatching {
+                val isSixBand = parts.size == 26
                 SelfTestResult(
-                    resultSource = if (parts.size == 22) {
+                    resultSource = if (isSixBand) {
+                        decodeValue(parts[15]).enumValueOrNull<ResultSource>() ?: ResultSource.SELF_TEST
+                    } else if (parts.size == 22) {
                         decodeValue(parts[11]).enumValueOrNull<ResultSource>() ?: ResultSource.SELF_TEST
                     } else {
                         ResultSource.SELF_TEST
                     },
                     calibration = ComfortCalibration(parts[0].toInt()),
-                    leftEar = EarThresholds(parts[1].toInt(), parts[2].toInt(), parts[3].toInt(), parts[4].toInt()),
-                    rightEar = EarThresholds(parts[5].toInt(), parts[6].toInt(), parts[7].toInt(), parts[8].toInt()),
-                    speechFocus = parts[9].toInt(),
-                    recommendedBoostDb = parts[10].toInt(),
-                    transducerType = if (parts.size == 22) {
+                    leftEar = if (isSixBand) {
+                        EarThresholds(
+                            parts[1].toInt(),
+                            parts[2].toInt(),
+                            parts[3].toInt(),
+                            parts[4].toInt(),
+                            parts[5].toInt(),
+                            parts[6].toInt(),
+                        )
+                    } else {
+                        EarThresholds(
+                            parts[1].toInt(),
+                            parts[1].toInt(),
+                            parts[2].toInt(),
+                            parts[3].toInt(),
+                            parts[4].toInt(),
+                            parts[4].toInt(),
+                        )
+                    },
+                    rightEar = if (isSixBand) {
+                        EarThresholds(
+                            parts[7].toInt(),
+                            parts[8].toInt(),
+                            parts[9].toInt(),
+                            parts[10].toInt(),
+                            parts[11].toInt(),
+                            parts[12].toInt(),
+                        )
+                    } else {
+                        EarThresholds(
+                            parts[5].toInt(),
+                            parts[5].toInt(),
+                            parts[6].toInt(),
+                            parts[7].toInt(),
+                            parts[8].toInt(),
+                            parts[8].toInt(),
+                        )
+                    },
+                    speechFocus = parts[if (isSixBand) 13 else 9].toInt(),
+                    recommendedBoostDb = parts[if (isSixBand) 14 else 10].toInt(),
+                    transducerType = if (isSixBand) {
+                        decodeValue(parts[16]).enumValueOrNull<TransducerType>() ?: TransducerType.OTHER
+                    } else if (parts.size == 22) {
                         decodeValue(parts[12]).enumValueOrNull<TransducerType>() ?: TransducerType.OTHER
                     } else if (parts.size >= 16) {
                         decodeValue(parts[11]).enumValueOrNull<TransducerType>() ?: TransducerType.OTHER
                     } else {
                         TransducerType.OTHER
                     },
-                    retestReason = if (parts.size == 22) {
+                    retestReason = if (isSixBand) {
+                        decodeValue(parts[17]).enumValueOrNull<RetestReason>() ?: RetestReason.OTHER
+                    } else if (parts.size == 22) {
                         decodeValue(parts[13]).enumValueOrNull<RetestReason>() ?: RetestReason.OTHER
                     } else if (parts.size == 21) {
                         decodeValue(parts[12]).enumValueOrNull<RetestReason>() ?: RetestReason.OTHER
                     } else {
                         RetestReason.INITIAL_SETUP
                     },
-                    retestReasonNote = if (parts.size == 22) decodeValue(parts[14]) else if (parts.size == 21) decodeValue(parts[13]) else "",
-                    ambientNoiseNote = if (parts.size == 22) decodeValue(parts[15]) else if (parts.size == 21) decodeValue(parts[14]) else if (parts.size >= 16) decodeValue(parts[12]) else "",
-                    operatorName = if (parts.size == 22) decodeValue(parts[16]) else if (parts.size == 21) decodeValue(parts[15]) else if (parts.size >= 16) decodeValue(parts[13]) else "",
-                    quietEnvironmentConfirmed = if (parts.size == 22) parts[17].toBooleanStrictOrNull() ?: false else if (parts.size == 21) parts[16].toBooleanStrictOrNull() ?: false else if (parts.size == 19) parts[14].toBooleanStrictOrNull() ?: false else false,
-                    wiredDevicePreferred = if (parts.size == 22) parts[18].toBooleanStrictOrNull() ?: false else if (parts.size == 21) parts[17].toBooleanStrictOrNull() ?: false else if (parts.size == 19) parts[15].toBooleanStrictOrNull() ?: false else false,
-                    bluetoothDspDisabled = if (parts.size == 22) parts[19].toBooleanStrictOrNull() ?: false else if (parts.size == 21) parts[18].toBooleanStrictOrNull() ?: false else if (parts.size == 19) parts[16].toBooleanStrictOrNull() ?: false else false,
-                    testedAtEpochMillis = parts[if (parts.size == 22) 20 else if (parts.size == 21) 19 else if (parts.size == 19) 17 else if (parts.size == 16) 14 else 11].toLong(),
-                    schemaVersion = parts[if (parts.size == 22) 21 else if (parts.size == 21) 20 else if (parts.size == 19) 18 else if (parts.size == 16) 15 else 12].toInt(),
+                    retestReasonNote = if (isSixBand) decodeValue(parts[18]) else if (parts.size == 22) decodeValue(parts[14]) else if (parts.size == 21) decodeValue(parts[13]) else "",
+                    ambientNoiseNote = if (isSixBand) decodeValue(parts[19]) else if (parts.size == 22) decodeValue(parts[15]) else if (parts.size == 21) decodeValue(parts[14]) else if (parts.size >= 16) decodeValue(parts[12]) else "",
+                    operatorName = if (isSixBand) decodeValue(parts[20]) else if (parts.size == 22) decodeValue(parts[16]) else if (parts.size == 21) decodeValue(parts[15]) else if (parts.size >= 16) decodeValue(parts[13]) else "",
+                    quietEnvironmentConfirmed = if (isSixBand) parts[21].toBooleanStrictOrNull() ?: false else if (parts.size == 22) parts[17].toBooleanStrictOrNull() ?: false else if (parts.size == 21) parts[16].toBooleanStrictOrNull() ?: false else if (parts.size == 19) parts[14].toBooleanStrictOrNull() ?: false else false,
+                    wiredDevicePreferred = if (isSixBand) parts[22].toBooleanStrictOrNull() ?: false else if (parts.size == 22) parts[18].toBooleanStrictOrNull() ?: false else if (parts.size == 21) parts[17].toBooleanStrictOrNull() ?: false else if (parts.size == 19) parts[15].toBooleanStrictOrNull() ?: false else false,
+                    bluetoothDspDisabled = if (isSixBand) parts[23].toBooleanStrictOrNull() ?: false else if (parts.size == 22) parts[19].toBooleanStrictOrNull() ?: false else if (parts.size == 21) parts[18].toBooleanStrictOrNull() ?: false else if (parts.size == 19) parts[16].toBooleanStrictOrNull() ?: false else false,
+                    testedAtEpochMillis = parts[if (isSixBand) 24 else if (parts.size == 22) 20 else if (parts.size == 21) 19 else if (parts.size == 19) 17 else if (parts.size == 16) 14 else 11].toLong(),
+                    schemaVersion = parts[if (isSixBand) 25 else if (parts.size == 22) 21 else if (parts.size == 21) 20 else if (parts.size == 19) 18 else if (parts.size == 16) 15 else 12].toInt(),
                 )
             }.getOrNull()
         }

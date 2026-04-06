@@ -7,6 +7,10 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+layout.buildDirectory.set(file("/tmp/BhaashikHearWell/app-build"))
+
+val oboePrefabDir = layout.buildDirectory.dir("generated/oboe/prefab/modules/oboe")
+
 android {
     namespace = "org.bhaashik.hearwell"
     compileSdk = 34
@@ -26,7 +30,10 @@ android {
         externalNativeBuild {
             cmake {
                 cppFlags += "-std=c++20"
-                arguments += "-DANDROID_STL=c++_shared"
+                arguments += listOf(
+                    "-DANDROID_STL=c++_shared",
+                    "-DOBOE_PREFAB_DIR=${oboePrefabDir.get().asFile.absolutePath}",
+                )
             }
         }
     }
@@ -53,6 +60,7 @@ android {
     externalNativeBuild {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
+            buildStagingDirectory = file("/tmp/BhaashikHearWell/app-cxx")
         }
     }
 

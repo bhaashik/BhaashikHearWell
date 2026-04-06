@@ -28,10 +28,12 @@ enum class ControlMode {
 enum class TestBand(
     val hzLabel: String,
 ) {
+    LOW_250("250 Hz"),
     LOW_500("500 Hz"),
     MID_1000("1 kHz"),
     PRESENCE_2000("2 kHz"),
     SPEECH_4000("4 kHz"),
+    BRILLIANCE_6000("6 kHz"),
 }
 
 enum class TransducerType {
@@ -67,28 +69,34 @@ enum class TestRigPreset {
 }
 
 data class EarThresholds(
+    val low250: Int,
     val low500: Int,
     val mid1000: Int,
     val presence2000: Int,
     val speech4000: Int,
+    val brilliance6000: Int,
 ) {
-    fun average(): Int = (low500 + mid1000 + presence2000 + speech4000) / 4
+    fun average(): Int = (low250 + low500 + mid1000 + presence2000 + speech4000 + brilliance6000) / 6
 
     fun forBand(band: TestBand): Int = when (band) {
+        TestBand.LOW_250 -> low250
         TestBand.LOW_500 -> low500
         TestBand.MID_1000 -> mid1000
         TestBand.PRESENCE_2000 -> presence2000
         TestBand.SPEECH_4000 -> speech4000
+        TestBand.BRILLIANCE_6000 -> brilliance6000
     }
 
     fun withBand(
         band: TestBand,
         value: Int,
     ): EarThresholds = when (band) {
+        TestBand.LOW_250 -> copy(low250 = value)
         TestBand.LOW_500 -> copy(low500 = value)
         TestBand.MID_1000 -> copy(mid1000 = value)
         TestBand.PRESENCE_2000 -> copy(presence2000 = value)
         TestBand.SPEECH_4000 -> copy(speech4000 = value)
+        TestBand.BRILLIANCE_6000 -> copy(brilliance6000 = value)
     }
 }
 

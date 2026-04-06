@@ -21,17 +21,14 @@ internal class NativeAudioBridge {
 
     fun start(
         mode: AudioEngineMode,
-        bandGainsDb: FloatArray,
-        compressionThreshold: Float,
-        compressionRatio: Float,
-        limiterCeiling: Float,
+        processingProfile: AudioProcessingProfile,
     ): Boolean = nativeHandle != 0L && nativeStart(
         nativeHandle,
         mode.ordinal,
-        bandGainsDb,
-        compressionThreshold,
-        compressionRatio,
-        limiterCeiling,
+        processingProfile.bandGainsDb,
+        processingProfile.compressionThresholdLinear,
+        processingProfile.compressionRatio,
+        processingProfile.limiterCeilingLinear,
     )
 
     fun stop() {
@@ -42,19 +39,16 @@ internal class NativeAudioBridge {
 
     fun setMode(
         mode: AudioEngineMode,
-        bandGainsDb: FloatArray,
-        compressionThreshold: Float,
-        compressionRatio: Float,
-        limiterCeiling: Float,
+        processingProfile: AudioProcessingProfile,
     ) {
         if (nativeHandle != 0L) {
             nativeSetMode(
                 nativeHandle,
                 mode.ordinal,
-                bandGainsDb,
-                compressionThreshold,
-                compressionRatio,
-                limiterCeiling,
+                processingProfile.bandGainsDb,
+                processingProfile.compressionThresholdLinear,
+                processingProfile.compressionRatio,
+                processingProfile.limiterCeilingLinear,
             )
         }
     }
@@ -81,9 +75,9 @@ internal class NativeAudioBridge {
         handle: Long,
         modeOrdinal: Int,
         bandGainsDb: FloatArray,
-        compressionThreshold: Float,
+        compressionThresholdLinear: Float,
         compressionRatio: Float,
-        limiterCeiling: Float,
+        limiterCeilingLinear: Float,
     ): Boolean
 
     private external fun nativeStop(handle: Long)
@@ -92,9 +86,9 @@ internal class NativeAudioBridge {
         handle: Long,
         modeOrdinal: Int,
         bandGainsDb: FloatArray,
-        compressionThreshold: Float,
+        compressionThresholdLinear: Float,
         compressionRatio: Float,
-        limiterCeiling: Float,
+        limiterCeilingLinear: Float,
     )
 
     private external fun nativeSnapshot(handle: Long): NativeEngineSnapshot

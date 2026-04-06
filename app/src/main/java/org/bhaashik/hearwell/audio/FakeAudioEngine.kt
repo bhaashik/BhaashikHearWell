@@ -53,6 +53,8 @@ data class AudioEngineState(
     val monitorPolicyLabel: String = "Wired and USB routes support monitoring best.",
     val amplifyPolicyLabel: String = "Wired and USB routes support live assist best.",
     val backendLabel: String = "Prototype",
+    val processingSummary: String = "Prototype chain: 6-band EQ -> WDRC -> limiter",
+    val tuningSummary: String = "Threshold 24% full-scale | Ratio 2.2:1 | Ceiling 78% full-scale",
     val latencyMs: Int = 0,
     val sampleRateHz: Int = 0,
     val framesPerBurst: Int = 0,
@@ -170,11 +172,11 @@ class FakeAudioEngine(
         profile: HearingProfile,
         mode: AudioEngineMode,
     ): AudioEngineState {
-        val boost = profile.selfTestResult?.recommendedBoostDb ?: 4
+        val processingProfile = audioProcessingProfileFor(profile)
         val statusText = when (mode) {
             AudioEngineMode.OFF -> "Engine idle until listening starts."
-            AudioEngineMode.MONITOR -> "Previewing live microphone input with conservative gain."
-            AudioEngineMode.AMPLIFY -> "Running simulated speech-first amplification at about +${boost} dB."
+            AudioEngineMode.MONITOR -> processingProfile.monitorStatusText
+            AudioEngineMode.AMPLIFY -> processingProfile.amplifyStatusText
         }
 
         return AudioEngineState(
@@ -182,7 +184,7 @@ class FakeAudioEngine(
             mode = mode,
             captureState = if (mode == AudioEngineMode.OFF) AudioCaptureState.READY else AudioCaptureState.CAPTURING,
             microphonePermissionGranted = true,
-            presetLabel = audioPresetLabel(profile),
+            presetLabel = processingProfile.presetLabel,
             routeClass = RouteClass.WIRED,
             routeLabel = if (emulatorMode) "Emulator demo route" else "Wired headset recommended",
             routePolicyLabel = if (emulatorMode) {
@@ -204,6 +206,8 @@ class FakeAudioEngine(
                 "Wired and USB routes support live assist best."
             },
             backendLabel = if (emulatorMode) "Emulator demo" else "Prototype",
+            processingSummary = processingProfile.processingSummary,
+            tuningSummary = processingProfile.tuningSummary,
             latencyMs = if (mode == AudioEngineMode.MONITOR) 36 else 52,
             sampleRateHz = 16_000,
             framesPerBurst = 256,
@@ -215,10 +219,4 @@ class FakeAudioEngine(
     }
 
     override fun release() = Unit
-}
-
-internal fun audioPresetLabel(profile: HearingProfile): String = when (profile.preferredMode) {
-    org.bhaashik.hearwell.model.ControlMode.BASIC -> "Speech assist"
-    org.bhaashik.hearwell.model.ControlMode.ADVANCED -> "Adaptive clarity"
-    org.bhaashik.hearwell.model.ControlMode.EXPERT -> "Manual tuning"
 }

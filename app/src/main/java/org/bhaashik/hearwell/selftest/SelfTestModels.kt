@@ -9,8 +9,8 @@ import org.bhaashik.hearwell.model.TransducerType
 data class SelfTestDraft(
     val step: Int = 0,
     val comfortLevel: Float = 32f,
-    val leftEar: EarThresholds = EarThresholds(28, 34, 42, 48),
-    val rightEar: EarThresholds = EarThresholds(30, 36, 45, 50),
+    val leftEar: EarThresholds = EarThresholds(24, 28, 34, 42, 48, 52),
+    val rightEar: EarThresholds = EarThresholds(26, 30, 36, 45, 50, 54),
     val speechFocus: Float = 50f,
     val resultSource: ResultSource = ResultSource.SELF_TEST,
     val transducerType: TransducerType = TransducerType.WIRED_EARPHONES,

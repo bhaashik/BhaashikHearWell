@@ -10,14 +10,14 @@ class Limiter {
 public:
     Limiter() = default;
 
-    // Sets limiter parameters.
+    // Sets limiter parameters using linear full-scale ceilings.
     void setParameters(
         float sampleRate,
-        float ceilingDb
+        float ceilingLinear
     ) {
         if (sampleRate <= 0) return;
 
-        mCeiling = std::pow(10.0f, ceilingDb / 20.0f);
+        mCeiling = std::clamp(ceilingLinear, 0.05f, 1.0f);
 
         // Fixed very fast attack and slightly slower release.
         constexpr float attackTimeS = 0.001f;

@@ -2,7 +2,11 @@ cmake_minimum_required(VERSION 3.22.1)
 
 project("hearwell_audio")
 
-set(OBOE_MODULE_DIR "${CMAKE_SOURCE_DIR}/../../../build/generated/oboe/prefab/modules/oboe")
+if(DEFINED OBOE_PREFAB_DIR)
+    set(OBOE_MODULE_DIR "${OBOE_PREFAB_DIR}")
+else()
+    set(OBOE_MODULE_DIR "${CMAKE_SOURCE_DIR}/../../../build/generated/oboe/prefab/modules/oboe")
+endif()
 set(OBOE_INCLUDE_DIR "${OBOE_MODULE_DIR}/include")
 set(OBOE_SHARED_LIB "${OBOE_MODULE_DIR}/libs/android.${ANDROID_ABI}/liboboe.so")
 

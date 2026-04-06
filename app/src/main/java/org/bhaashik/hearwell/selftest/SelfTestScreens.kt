@@ -235,7 +235,7 @@ internal fun SelfTestReviewScreen(
         wiredDevicePreferred = draft.wiredDevicePreferred,
         bluetoothDspDisabled = draft.bluetoothDspDisabled,
         testedAtEpochMillis = System.currentTimeMillis(),
-        schemaVersion = 1,
+        schemaVersion = 2,
     )
     val warnings = validationWarnings(previewResult) + qualityWarnings(draft)
 
@@ -274,9 +274,9 @@ internal fun SelfTestReviewScreen(
                     FactLine("Quiet room", yesNo(previewResult.quietEnvironmentConfirmed))
                     FactLine("Wired preferred", yesNo(previewResult.wiredDevicePreferred))
                     FactLine("Bluetooth DSP off", yesNo(previewResult.bluetoothDspDisabled))
-                    FactLine("500 Hz band", "${bandSummary(previewResult, TestBand.LOW_500)}")
-                    FactLine("2 kHz band", "${bandSummary(previewResult, TestBand.PRESENCE_2000)}")
-                    FactLine("4 kHz band", "${bandSummary(previewResult, TestBand.SPEECH_4000)}")
+                    draft.bands.forEach { band ->
+                        FactLine("${band.hzLabel} band", bandSummary(previewResult, band))
+                    }
                     FactLine("Retest history", "${profile.selfTestHistory.size} older result(s)")
                 }
             }

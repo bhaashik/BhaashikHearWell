@@ -10,16 +10,16 @@ class Compressor {
 public:
     Compressor() = default;
 
-    // Sets compressor parameters.
+    // Sets compressor parameters using linear full-scale thresholds.
     void setParameters(
         float sampleRate,
-        float thresholdDb,
+        float thresholdLinear,
         float ratio
     ) {
         if (sampleRate <= 0) return;
 
-        mThreshold = std::pow(10.0f, thresholdDb / 20.0f);
-        mRatio = ratio;
+        mThreshold = std::clamp(thresholdLinear, 0.01f, 1.0f);
+        mRatio = std::max(1.0f, ratio);
 
         // Fixed attack and release times for simplicity.
         constexpr float attackTimeS = 0.005f;

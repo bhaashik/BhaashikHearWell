@@ -42,12 +42,14 @@ The project already includes:
 - Android app scaffold with Jetpack Compose
 - onboarding and persisted hearing profile
 - guided self-test with comfort calibration and per-band thresholds
+- 6-band threshold capture for `250 Hz`, `500 Hz`, `1 kHz`, `2 kHz`, `4 kHz`, and `6 kHz`
 - self-test review, validation warnings, and retest reasons
 - self-test history, history filtering and sorting, and promotion of past results
 - printable clinician report and share/export flows
 - CSV and JSON export as real shared files
 - native `Oboe` audio engine integration with realtime diagnostics
 - multiband gain, limiter, and WDRC in the native path
+- shared 6-band fitting scaffold across emulator demo mode, manual audiogram entry, saved profile data, and native DSP configuration
 - route validation history, matrix, and per-mode recommendations
 - per-mode preferred route defaults and override behavior
 - reference hardware test-rig preset for current validation work
@@ -74,7 +76,8 @@ See [docs/current-status.md](/data/projects/Bhaashik/BhaashikHearWell/docs/curre
 For the fastest path, use [docs/quickstart.md](/data/projects/Bhaashik/BhaashikHearWell/docs/quickstart.md).
 
 - emulator: auto-seeded `Emulator Demo` profile and simulated engine path
-- physical device: use wired or USB DAC routes for meaningful audio testing
+- recommended emulator target: `Pixel_2`
+- physical device: use wired or USB DAC routes for meaningful audio testing, especially for the new `250 Hz` and `6 kHz` bands
 
 ## Usage Help
 
@@ -102,6 +105,18 @@ Operator-facing help now lives in:
 2. Ensure `local.properties` points to a valid Android SDK.
 3. Build with `./gradlew assembleDebug`.
 4. Use an emulator for workflow testing or a physical device for route/audio testing.
+
+Recommended emulator launch:
+
+```bash
+./scripts/run-pixel2-emulator.sh
+```
+
+Current validation note:
+
+- emulator is suitable for verifying the 6-band workflow, schema `v2` saves, and UI state transitions
+- `Pixel_2` is the current default emulator target because it is lighter and currently more reliable than `Medium_Phone_API_36.1`
+- physical hardware is required to judge real route behavior, latency, and whether the new low/high bands need retuning
 
 ## Documentation Maintenance Policy
 

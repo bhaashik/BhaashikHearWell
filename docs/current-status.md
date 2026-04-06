@@ -6,6 +6,8 @@ This file is the working milestone summary for the repo and should be updated al
 
 The project is beyond the scaffold stage. The app now has a usable fitting workflow, export/reporting flows, a native `Oboe`-backed realtime audio path, profile-driven DSP, route-aware policy behavior, and a reference hardware preset for current validation work.
 
+The current prototype baseline is now a 6-band fitting and DSP scaffold using `250 Hz`, `500 Hz`, `1 kHz`, `2 kHz`, `4 kHz`, and `6 kHz`, with schema `v2` results for newly saved fittings.
+
 The repo now also has a maintained documentation baseline for:
 
 - quickstart
@@ -92,6 +94,7 @@ Completed work:
 - multiband audiogram-derived gain
 - limiter and comfort ceiling
 - broadband WDRC
+- 6-band fitting-to-DSP scaffold aligned across self-test, manual entry, persistence, exports, and native processing
 
 Remaining work:
 
@@ -158,10 +161,10 @@ Remaining work:
 ## Current Recommended Next Steps
 
 1. Begin structured hardware validation on the Galaxy S21 FE + Fiio test rig.
-2. Add listening programs and per-program DSP settings.
-3. Strengthen safety features such as feedback-risk mitigation.
-4. Expand route validation across Bluetooth calls/media and later `LE Audio`.
-5. Tighten production-grade route diagnostics and validation workflow UX.
+2. Validate the new `250 Hz` and `6 kHz` bands on wired and `USB DAC` routes and retune if needed.
+3. Add listening programs and per-program DSP settings.
+4. Strengthen safety features such as feedback-risk mitigation.
+5. Expand route validation across Bluetooth calls/media and later `LE Audio`.
 
 ## Documentation Baseline
 

@@ -1528,10 +1528,9 @@ private fun SelfTestTrendCard(profile: HearingProfile) {
         }
         if (latest != null && previous != null) {
             FactLine("Comfort trend", signedDelta(latest.calibration.comfortLevel - previous.calibration.comfortLevel))
-            FactLine("500 Hz trend", signedDelta(averageBand(latest, TestBand.LOW_500) - averageBand(previous, TestBand.LOW_500)))
-            FactLine("1 kHz trend", signedDelta(averageBand(latest, TestBand.MID_1000) - averageBand(previous, TestBand.MID_1000)))
-            FactLine("2 kHz trend", signedDelta(averageBand(latest, TestBand.PRESENCE_2000) - averageBand(previous, TestBand.PRESENCE_2000)))
-            FactLine("4 kHz trend", signedDelta(averageBand(latest, TestBand.SPEECH_4000) - averageBand(previous, TestBand.SPEECH_4000)))
+            TestBand.entries.forEach { band ->
+                FactLine("${band.hzLabel} trend", signedDelta(averageBand(latest, band) - averageBand(previous, band)))
+            }
             FactLine("Boost trend", signedDelta(latest.recommendedBoostDb - previous.recommendedBoostDb))
         }
     }
@@ -1753,9 +1752,9 @@ private fun SelfTestResultCard(
         FactLine("Right ear average", "${result.rightEar.average()}/100")
         FactLine("Speech focus", "${result.speechFocus}/100")
         FactLine("Suggested boost", "+${result.recommendedBoostDb} dB")
-        FactLine("500 Hz boost", "+${result.bandBoostDb(TestBand.LOW_500)} dB")
-        FactLine("2 kHz boost", "+${result.bandBoostDb(TestBand.PRESENCE_2000)} dB")
-        FactLine("4 kHz boost", "+${result.bandBoostDb(TestBand.SPEECH_4000)} dB")
+        TestBand.entries.forEach { band ->
+            FactLine("${band.hzLabel} boost", "+${result.bandBoostDb(band)} dB")
+        }
     }
 }
 

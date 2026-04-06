@@ -20,13 +20,31 @@ The debug APK is produced under:
 
 - `app/build/outputs/apk/debug/app-debug.apk`
 
+When using the current workspace configuration, Gradle may place build outputs under `/tmp/BhaashikHearWell/...` to avoid filling the repo filesystem during native builds.
+
 ## Fastest Test Path
 
 ### Option 1: Android Emulator
 
 This is the easiest way to inspect the current product flow.
 
-1. Create or start an Android Virtual Device in Android Studio.
+Default emulator target:
+
+- `Pixel_2`
+
+Recommended launch path:
+
+```bash
+./scripts/run-pixel2-emulator.sh
+```
+
+Why `Pixel_2`:
+
+- lighter than the current `Medium_Phone_API_36.1` AVD
+- more reliable on this machine when running without hardware acceleration
+- better current default for workflow testing and emulator-side self-test iteration
+
+1. Start the `Pixel_2` AVD with the script above or from the Android Studio device manager.
 2. Install and run the debug build.
 3. The app should detect the emulator automatically.
 4. On first launch, it will seed an `Emulator Demo` profile.
@@ -37,6 +55,7 @@ What works well in the emulator:
 
 - dashboard and profile flows
 - hearing-profile and self-test UI
+- 6-band self-test step flow for `250 Hz`, `500 Hz`, `1 kHz`, `2 kHz`, `4 kHz`, and `6 kHz`
 - route-validation UI
 - report generation
 - export/share flow logic
@@ -47,6 +66,11 @@ What is simulated in the emulator:
 - low-latency audio engine behavior
 - route diagnostics
 - monitor / amplify runtime states
+
+Important note for self-test with headphones:
+
+- use the GUI `Pixel_2` emulator, not a headless `-no-window -no-audio` launch
+- headphone-based tone audibility checks depend on host audio routing, so treat emulator self-test as workflow validation first and hearing-threshold validation second
 
 ### Option 2: Physical Android Device
 
@@ -99,4 +123,3 @@ Move to a wired or USB DAC route and retry. This is expected behavior on blocked
 
 - Emulator: use `Reset demo data`
 - Physical device: re-apply the hardware preset from the profile screen
-

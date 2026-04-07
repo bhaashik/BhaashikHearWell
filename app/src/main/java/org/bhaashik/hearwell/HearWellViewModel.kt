@@ -296,9 +296,9 @@ class HearWellViewModel(
         reviewBaselineDraft.value = null
     }
 
-    fun applyGalaxyFiioTestRigPreset() {
+    fun applyPrimaryPortableRigPreset() {
         val profile = uiState.value.savedProfile ?: return
-        val preset = TestRigPreset.GALAXY_S21_FE_FIIO_STACK
+        val preset = TestRigPreset.PRIMARY_PORTABLE_DAC_WIRED_STACK
         viewModelScope.launch {
             profileStore.saveProfile(
                 profile.copy(
@@ -631,6 +631,8 @@ class HearWellViewModel(
         if (!state.microphonePermissionGranted) return
 
         val validation = RouteValidationResult(
+            inputRouteClass = state.inputRouteClass,
+            inputRouteLabel = state.inputRouteLabel,
             routeClass = state.routeClass,
             validationScope = when {
                 state.monitorAllowed && state.amplifyAllowed -> RouteValidationScope.BOTH
@@ -638,6 +640,8 @@ class HearWellViewModel(
                 else -> RouteValidationScope.MONITOR
             },
             routeLabel = state.routeLabel,
+            outputRouteClass = state.routeClass,
+            outputRouteLabel = state.routeLabel,
             routePolicyLabel = state.routePolicyLabel,
             liveAssistAllowed = state.liveAssistAllowed,
             latencyMs = state.latencyMs,
@@ -825,9 +829,13 @@ private fun emulatorDemoProfile(): HearingProfile {
         selfTestResult = result,
         routeValidationHistory = listOf(
             RouteValidationResult(
+                inputRouteClass = RouteClass.UNKNOWN,
+                inputRouteLabel = "Emulator demo input",
                 routeClass = RouteClass.WIRED,
                 validationScope = RouteValidationScope.BOTH,
                 routeLabel = "Emulator demo route",
+                outputRouteClass = RouteClass.WIRED,
+                outputRouteLabel = "Emulator demo route",
                 routePolicyLabel = "Emulator demo route simulates a validated low-latency path.",
                 liveAssistAllowed = true,
                 latencyMs = 42,

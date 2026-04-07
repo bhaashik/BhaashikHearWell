@@ -23,6 +23,11 @@ import org.bhaashik.hearwell.model.TransducerType
 class AndroidAudioEngine(
     private val context: Context,
 ) : AudioEngine {
+    private data class InputRoute(
+        val routeClass: RouteClass,
+        val routeLabel: String,
+    )
+
     private data class RoutePolicy(
         val routeClass: RouteClass,
         val routeLabel: String,
@@ -50,17 +55,21 @@ class AndroidAudioEngine(
             return
         }
 
+        val inputRoute = currentInputRoute()
+        val outputRoute = currentRoutePolicy()
         mutableState.value = mutableState.value.copy(
             microphonePermissionGranted = true,
             captureState = if (mutableState.value.isRunning) AudioCaptureState.CAPTURING else AudioCaptureState.READY,
-            routeClass = currentRoutePolicy().routeClass,
-            routeLabel = currentRoutePolicy().routeLabel,
-            routePolicyLabel = currentRoutePolicy().policyLabel,
-            liveAssistAllowed = currentRoutePolicy().liveAssistAllowed,
-            monitorAllowed = currentRoutePolicy().monitorAllowed,
-            amplifyAllowed = currentRoutePolicy().amplifyAllowed,
-            monitorPolicyLabel = currentRoutePolicy().monitorPolicyLabel,
-            amplifyPolicyLabel = currentRoutePolicy().amplifyPolicyLabel,
+            inputRouteClass = inputRoute.routeClass,
+            inputRouteLabel = inputRoute.routeLabel,
+            routeClass = outputRoute.routeClass,
+            routeLabel = outputRoute.routeLabel,
+            routePolicyLabel = outputRoute.policyLabel,
+            liveAssistAllowed = outputRoute.liveAssistAllowed,
+            monitorAllowed = outputRoute.monitorAllowed,
+            amplifyAllowed = outputRoute.amplifyAllowed,
+            monitorPolicyLabel = outputRoute.monitorPolicyLabel,
+            amplifyPolicyLabel = outputRoute.amplifyPolicyLabel,
             statusText = if (mutableState.value.isRunning) {
                 mutableState.value.statusText
             } else {
@@ -90,6 +99,7 @@ class AndroidAudioEngine(
             return
         }
         val routePolicy = currentRoutePolicy()
+        val inputRoute = currentInputRoute()
         val allowed = when (mode) {
             AudioEngineMode.MONITOR -> routePolicy.monitorAllowed
             AudioEngineMode.AMPLIFY -> routePolicy.amplifyAllowed
@@ -99,6 +109,8 @@ class AndroidAudioEngine(
             mutableState.value = AudioEngineState(
                 captureState = AudioCaptureState.READY,
                 microphonePermissionGranted = true,
+                inputRouteClass = inputRoute.routeClass,
+                inputRouteLabel = inputRoute.routeLabel,
                 routeClass = routePolicy.routeClass,
                 routeLabel = routePolicy.routeLabel,
                 routePolicyLabel = routePolicy.policyLabel,
@@ -121,11 +133,14 @@ class AndroidAudioEngine(
 
     override fun stop() {
         val routePolicy = currentRoutePolicy()
+        val inputRoute = currentInputRoute()
         stopPipeline()
         mutableState.value = mutableState.value.copy(
             isRunning = false,
             mode = AudioEngineMode.OFF,
             captureState = if (mutableState.value.microphonePermissionGranted) AudioCaptureState.READY else AudioCaptureState.NEEDS_PERMISSION,
+            inputRouteClass = inputRoute.routeClass,
+            inputRouteLabel = inputRoute.routeLabel,
             routeClass = routePolicy.routeClass,
             routeLabel = routePolicy.routeLabel,
             routePolicyLabel = routePolicy.policyLabel,
@@ -238,6 +253,7 @@ class AndroidAudioEngine(
             return
         }
         val processingProfile = audioProcessingProfileFor(profile)
+        val inputRoute = currentInputRoute()
 
         val captureState = when {
             !mutableState.value.microphonePermissionGranted -> AudioCaptureState.NEEDS_PERMISSION
@@ -253,6 +269,8 @@ class AndroidAudioEngine(
             captureState = captureState,
             microphonePermissionGranted = mutableState.value.microphonePermissionGranted,
             presetLabel = processingProfile.presetLabel,
+            inputRouteClass = inputRoute.routeClass,
+            inputRouteLabel = inputRoute.routeLabel,
             routeClass = routePolicy.routeClass,
             routeLabel = routePolicy.routeLabel,
             routePolicyLabel = routePolicy.policyLabel,
@@ -282,12 +300,33 @@ class AndroidAudioEngine(
     ): String {
         val baseText = when (mode) {
             AudioEngineMode.OFF -> "Engine idle until listening starts."
-            AudioEngineMode.MONITOR -> "${processingProfile.monitorStatusText} Route: ${routePolicy.routeLabel}."
-            AudioEngineMode.AMPLIFY -> "${processingProfile.amplifyStatusText} Route: ${routePolicy.routeLabel}."
+            AudioEngineMode.MONITOR -> "${processingProfile.monitorStatusText} Output: ${routePolicy.routeLabel}."
+            AudioEngineMode.AMPLIFY -> "${processingProfile.amplifyStatusText} Output: ${routePolicy.routeLabel}."
         }
         val policyText = if (routePolicy.liveAssistAllowed) routePolicy.policyLabel else " ${routePolicy.policyLabel}"
         val withPolicy = if (nativeStatus.isBlank()) "$baseText $policyText" else "$baseText $nativeStatus $policyText"
         return withPolicy.trim()
+    }
+
+    private fun currentInputRoute(): InputRoute {
+        val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val inputs = audioManager.getDevices(AudioManager.GET_DEVICES_INPUTS)
+        inputs.firstOrNull { it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET }?.let {
+            return InputRoute(RouteClass.WIRED, "Wired headset mic")
+        }
+        inputs.firstOrNull { it.type == AudioDeviceInfo.TYPE_USB_HEADSET }?.let {
+            return InputRoute(RouteClass.USB_HEADSET, "USB headset mic")
+        }
+        inputs.firstOrNull { it.type == AudioDeviceInfo.TYPE_USB_DEVICE || it.type == AudioDeviceInfo.TYPE_USB_ACCESSORY }?.let {
+            return InputRoute(RouteClass.USB_DAC, "USB audio input")
+        }
+        outputsFirstBluetoothInput(inputs)?.let { inputRoute ->
+            return inputRoute
+        }
+        inputs.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_MIC }?.let {
+            return InputRoute(RouteClass.BUILT_IN_MIC, "Built-in mic")
+        }
+        return InputRoute(RouteClass.UNKNOWN, "Unknown input route")
     }
 
     private fun currentRoutePolicy(): RoutePolicy {
@@ -389,10 +428,22 @@ class AndroidAudioEngine(
         )
     }
 
+    private fun outputsFirstBluetoothInput(inputs: Array<AudioDeviceInfo>): InputRoute? {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && inputs.any { it.type == AudioDeviceInfo.TYPE_BLE_HEADSET }) {
+            return InputRoute(RouteClass.BLUETOOTH_LE_HEADSET, "Bluetooth LE mic")
+        }
+        inputs.firstOrNull { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO }?.let {
+            return InputRoute(RouteClass.BLUETOOTH_CLASSIC, "Bluetooth mic")
+        }
+        return null
+    }
+
     private fun errorState(message: String): AudioEngineState =
         AudioEngineState(
             captureState = AudioCaptureState.ERROR,
             microphonePermissionGranted = mutableState.value.microphonePermissionGranted,
+            inputRouteClass = currentInputRoute().routeClass,
+            inputRouteLabel = currentInputRoute().routeLabel,
             routeClass = currentRoutePolicy().routeClass,
             routeLabel = currentRoutePolicy().routeLabel,
             routePolicyLabel = currentRoutePolicy().policyLabel,

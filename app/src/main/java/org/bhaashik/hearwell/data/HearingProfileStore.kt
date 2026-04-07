@@ -127,7 +127,7 @@ class HearingProfileStore(
         val experience = preferences[Keys.listeningExperience]?.enumValueOrNull<ListeningExperience>()
         val fittingSource = preferences[Keys.fittingSource]?.enumValueOrNull<FittingSource>()
         val preferredMode = preferences[Keys.preferredMode]?.enumValueOrNull<ControlMode>()
-        val testRigPreset = preferences[Keys.testRigPreset]?.enumValueOrNull<TestRigPreset>()
+        val testRigPreset = preferences[Keys.testRigPreset]?.storedTestRigPresetOrNull()
         val preferredMonitorRouteClass = preferences[Keys.preferredMonitorRouteClass]?.enumValueOrNull<RouteClass>()
             ?: preferences[Keys.preferredLiveAssistRouteClass]?.enumValueOrNull<RouteClass>()
         val preferredAmplifyRouteClass = preferences[Keys.preferredAmplifyRouteClass]?.enumValueOrNull<RouteClass>()
@@ -401,6 +401,10 @@ private fun encodeRouteValidationHistory(history: List<RouteValidationResult>): 
             result.xRunCount,
             encodeValue(result.note),
             result.testedAtEpochMillis,
+            encodeValue(result.inputRouteClass.name),
+            encodeValue(result.inputRouteLabel),
+            encodeValue(result.outputRouteClass.name),
+            encodeValue(result.outputRouteLabel),
         ).joinToString(",")
     }
 
@@ -408,15 +412,28 @@ private fun decodeRouteValidationHistory(encoded: String): List<RouteValidationR
     encoded.split(";").mapNotNull { record ->
         if (record.isBlank()) return@mapNotNull null
         val parts = record.split(",")
-        if (parts.size != 9 && parts.size != 10 && parts.size != 11) return@mapNotNull null
+        if (parts.size != 9 && parts.size != 10 && parts.size != 11 && parts.size != 15) return@mapNotNull null
         runCatching {
+            val outputRouteClass = if (parts.size >= 10) {
+                decodeValue(parts[0]).enumValueOrNull<RouteClass>() ?: RouteClass.UNKNOWN
+            } else {
+                routeClassFromLegacyLabel(decodeValue(parts[0]))
+            }
+            val outputRouteLabel = decodeValue(parts[if (parts.size >= 11) 2 else if (parts.size == 10) 1 else 0])
             RouteValidationResult(
-                routeClass = if (parts.size >= 10) {
-                    decodeValue(parts[0]).enumValueOrNull<RouteClass>() ?: RouteClass.UNKNOWN
+                inputRouteClass = if (parts.size == 15) {
+                    decodeValue(parts[11]).enumValueOrNull<RouteClass>() ?: RouteClass.UNKNOWN
                 } else {
-                    routeClassFromLegacyLabel(decodeValue(parts[0]))
+                    RouteClass.UNKNOWN
                 },
+                inputRouteLabel = if (parts.size == 15) {
+                    decodeValue(parts[12])
+                } else {
+                    "Unknown input route"
+                },
+                routeClass = outputRouteClass,
                 validationScope = when (parts.size) {
+                    15 -> decodeValue(parts[1]).enumValueOrNull<RouteValidationScope>() ?: RouteValidationScope.BOTH
                     11 -> decodeValue(parts[1]).enumValueOrNull<RouteValidationScope>() ?: RouteValidationScope.BOTH
                     10 -> RouteValidationScope.BOTH
                     else -> inferLegacyValidationScope(
@@ -424,21 +441,36 @@ private fun decodeRouteValidationHistory(encoded: String): List<RouteValidationR
                         liveAssistAllowed = parts[2].toBooleanStrictOrNull() ?: false,
                     )
                 },
-                routeLabel = decodeValue(parts[if (parts.size == 11) 2 else if (parts.size == 10) 1 else 0]),
-                routePolicyLabel = decodeValue(parts[if (parts.size == 11) 3 else if (parts.size == 10) 2 else 1]),
-                liveAssistAllowed = parts[if (parts.size == 11) 4 else if (parts.size == 10) 3 else 2].toBooleanStrictOrNull() ?: false,
-                latencyMs = parts[if (parts.size == 11) 5 else if (parts.size == 10) 4 else 3].toInt(),
-                sampleRateHz = parts[if (parts.size == 11) 6 else if (parts.size == 10) 5 else 4].toInt(),
-                framesPerBurst = parts[if (parts.size == 11) 7 else if (parts.size == 10) 6 else 5].toInt(),
-                xRunCount = parts[if (parts.size == 11) 8 else if (parts.size == 10) 7 else 6].toInt(),
-                note = decodeValue(parts[if (parts.size == 11) 9 else if (parts.size == 10) 8 else 7]),
-                testedAtEpochMillis = parts[if (parts.size == 11) 10 else if (parts.size == 10) 9 else 8].toLong(),
+                routeLabel = outputRouteLabel,
+                outputRouteClass = if (parts.size == 15) {
+                    decodeValue(parts[13]).enumValueOrNull<RouteClass>() ?: outputRouteClass
+                } else {
+                    outputRouteClass
+                },
+                outputRouteLabel = if (parts.size == 15) {
+                    decodeValue(parts[14])
+                } else {
+                    outputRouteLabel
+                },
+                routePolicyLabel = decodeValue(parts[if (parts.size >= 11) 3 else if (parts.size == 10) 2 else 1]),
+                liveAssistAllowed = parts[if (parts.size >= 11) 4 else if (parts.size == 10) 3 else 2].toBooleanStrictOrNull() ?: false,
+                latencyMs = parts[if (parts.size >= 11) 5 else if (parts.size == 10) 4 else 3].toInt(),
+                sampleRateHz = parts[if (parts.size >= 11) 6 else if (parts.size == 10) 5 else 4].toInt(),
+                framesPerBurst = parts[if (parts.size >= 11) 7 else if (parts.size == 10) 6 else 5].toInt(),
+                xRunCount = parts[if (parts.size >= 11) 8 else if (parts.size == 10) 7 else 6].toInt(),
+                note = decodeValue(parts[if (parts.size >= 11) 9 else if (parts.size == 10) 8 else 7]),
+                testedAtEpochMillis = parts[if (parts.size >= 11) 10 else if (parts.size == 10) 9 else 8].toLong(),
             )
         }.getOrNull()
     }
 
 private inline fun <reified T : Enum<T>> String.enumValueOrNull(): T? =
     runCatching { enumValueOf<T>(this) }.getOrNull()
+
+private fun String.storedTestRigPresetOrNull(): TestRigPreset? = when (this) {
+    "GALAXY_S21_FE_FIIO_STACK" -> TestRigPreset.PRIMARY_PORTABLE_DAC_WIRED_STACK
+    else -> enumValueOrNull<TestRigPreset>()
+}
 
 private fun encodeValue(value: String): String =
     URLEncoder.encode(value, StandardCharsets.UTF_8.toString())
@@ -449,6 +481,7 @@ private fun decodeValue(value: String): String =
 private fun routeClassFromLegacyLabel(routeLabel: String): RouteClass {
     val normalized = routeLabel.lowercase()
     return when {
+        "built-in mic" in normalized -> RouteClass.BUILT_IN_MIC
         "usb headset" in normalized -> RouteClass.USB_HEADSET
         "usb dac" in normalized -> RouteClass.USB_DAC
         "wired" in normalized -> RouteClass.WIRED

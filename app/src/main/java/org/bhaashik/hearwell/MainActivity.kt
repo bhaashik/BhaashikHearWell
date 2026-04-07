@@ -88,7 +88,7 @@ class MainActivity : ComponentActivity() {
                         onSaveRouteValidation = hearWellViewModel::saveCurrentRouteValidation,
                         onSetPreferredMonitorRouteClass = hearWellViewModel::setPreferredMonitorRouteClass,
                         onSetPreferredAmplifyRouteClass = hearWellViewModel::setPreferredAmplifyRouteClass,
-                        onApplyGalaxyFiioTestRig = hearWellViewModel::applyGalaxyFiioTestRigPreset,
+                        onApplyPrimaryPortableRig = hearWellViewModel::applyPrimaryPortableRigPreset,
                         onResetEmulatorDemoData = hearWellViewModel::resetEmulatorDemoData,
                         onConfirmPreferredRouteOverride = { mode ->
                             hearWellViewModel.confirmPreferredRouteOverrideAndStart(mode)

@@ -44,6 +44,8 @@ data class AudioEngineState(
     val captureState: AudioCaptureState = AudioCaptureState.NEEDS_PERMISSION,
     val microphonePermissionGranted: Boolean = false,
     val presetLabel: String = "Quiet conversation",
+    val inputRouteClass: RouteClass = RouteClass.BUILT_IN_MIC,
+    val inputRouteLabel: String = "Built-in mic",
     val routeClass: RouteClass = RouteClass.WIRED,
     val routeLabel: String = "Wired headset recommended",
     val routePolicyLabel: String = "Wired and USB routes support live assist best.",
@@ -113,6 +115,8 @@ class FakeAudioEngine(
         mutableState.value = AudioEngineState(
             captureState = AudioCaptureState.READY,
             microphonePermissionGranted = true,
+            inputRouteClass = RouteClass.BUILT_IN_MIC,
+            inputRouteLabel = if (emulatorMode) "Emulator demo input" else "Built-in mic",
             routeClass = RouteClass.WIRED,
             routeLabel = "Wired headset recommended",
             routePolicyLabel = "Wired and USB routes support live assist best.",
@@ -185,6 +189,8 @@ class FakeAudioEngine(
             captureState = if (mode == AudioEngineMode.OFF) AudioCaptureState.READY else AudioCaptureState.CAPTURING,
             microphonePermissionGranted = true,
             presetLabel = processingProfile.presetLabel,
+            inputRouteClass = if (emulatorMode) RouteClass.UNKNOWN else RouteClass.BUILT_IN_MIC,
+            inputRouteLabel = if (emulatorMode) "Emulator demo input" else "Built-in mic",
             routeClass = RouteClass.WIRED,
             routeLabel = if (emulatorMode) "Emulator demo route" else "Wired headset recommended",
             routePolicyLabel = if (emulatorMode) {

@@ -41,14 +41,15 @@ import org.bhaashik.hearwell.model.RetestReason
 import org.bhaashik.hearwell.model.RouteRecommendation
 import org.bhaashik.hearwell.model.RouteClass
 import org.bhaashik.hearwell.model.PreferredRouteWarning
+import org.bhaashik.hearwell.model.RigMismatchWarning
 import org.bhaashik.hearwell.model.SelfTestResult
 import org.bhaashik.hearwell.model.TestBand
 import org.bhaashik.hearwell.model.TransducerType
-import org.bhaashik.hearwell.model.amplifyDeviceLabel
 import org.bhaashik.hearwell.model.displayLabel
-import org.bhaashik.hearwell.model.earphoneLabel
+import org.bhaashik.hearwell.model.interfaceDeviceLabel
+import org.bhaashik.hearwell.model.micLabel
+import org.bhaashik.hearwell.model.outputDeviceLabel
 import org.bhaashik.hearwell.model.phoneLabel
-import org.bhaashik.hearwell.model.referenceDeviceLabel
 import org.bhaashik.hearwell.ui.theme.BhaashikHearWellTheme
 
 internal data class ModeCard(
@@ -139,6 +140,8 @@ internal fun EngineCard(
     amplifyRecommendation: RouteRecommendation? = null,
     preferredMonitorWarning: PreferredRouteWarning? = null,
     preferredAmplifyWarning: PreferredRouteWarning? = null,
+    rigMonitorWarning: RigMismatchWarning? = null,
+    rigAmplifyWarning: RigMismatchWarning? = null,
     requiresPreferredMonitorOverride: Boolean = false,
     requiresPreferredAmplifyOverride: Boolean = false,
     onConfirmPreferredMonitorOverride: (() -> Unit)? = null,
@@ -232,6 +235,38 @@ internal fun EngineCard(
                 }
             }
         }
+        rigMonitorWarning?.let { warning ->
+            StatusBadge(
+                label = warning.title,
+                value = "Fallback path",
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Text(
+                text = warning.detail,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Text(
+                text = warning.actionHint,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+        rigAmplifyWarning?.let { warning ->
+            StatusBadge(
+                label = warning.title,
+                value = "Fallback path",
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Text(
+                text = warning.detail,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Text(
+                text = warning.actionHint,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -269,7 +304,7 @@ internal fun EngineCard(
         }
         Text(
             text = if (state.microphonePermissionGranted) {
-                "Preset: ${state.presetLabel} • Route: ${state.routeLabel} • Latency: ${state.latencyMs} ms"
+                "Preset: ${state.presetLabel} • Input: ${state.inputRouteLabel} • Output: ${state.routeLabel} • Latency: ${state.latencyMs} ms"
             } else {
                 "Grant microphone access to expose preview and amplification states."
             },
@@ -280,6 +315,8 @@ internal fun EngineCard(
                 text = state.routePolicyLabel,
                 style = MaterialTheme.typography.bodyMedium,
             )
+            FactLine("Input route", state.inputRouteLabel)
+            FactLine("Output route", state.routeLabel)
             FactLine("Monitor route", if (state.monitorAllowed) "Allowed" else "Blocked")
             Text(
                 text = state.monitorPolicyLabel,
@@ -354,9 +391,9 @@ internal fun ProfileFactsCard(profile: HearingProfile) {
         profile.testRigPreset?.let { preset ->
             FactLine("Test rig", preset.displayLabel())
             FactLine("Phone", preset.phoneLabel())
-            FactLine("Amplify rig", preset.amplifyDeviceLabel())
-            FactLine("Reference source", preset.referenceDeviceLabel())
-            FactLine("Earphones", preset.earphoneLabel())
+            FactLine("Mic path", preset.micLabel())
+            FactLine("Output", preset.outputDeviceLabel())
+            FactLine("Interface", preset.interfaceDeviceLabel())
         }
         FactLine("Route validations", profile.routeValidationHistory.size.toString())
     }
@@ -369,6 +406,7 @@ private fun preferredRouteClassLabel(routeClass: RouteClass): String = when (rou
     RouteClass.BLUETOOTH_CLASSIC -> "Classic Bluetooth"
     RouteClass.BLUETOOTH_LE_HEADSET -> "Bluetooth LE headset"
     RouteClass.BLUETOOTH_LE_BROADCAST -> "Bluetooth LE broadcast"
+    RouteClass.BUILT_IN_MIC -> "Built-in mic"
     RouteClass.BUILT_IN_SPEAKER -> "Built-in speaker"
     RouteClass.UNKNOWN -> "Unknown"
 }

@@ -60,12 +60,13 @@ enum class RouteClass {
     BLUETOOTH_CLASSIC,
     BLUETOOTH_LE_HEADSET,
     BLUETOOTH_LE_BROADCAST,
+    BUILT_IN_MIC,
     BUILT_IN_SPEAKER,
     UNKNOWN,
 }
 
 enum class TestRigPreset {
-    GALAXY_S21_FE_FIIO_STACK,
+    PRIMARY_PORTABLE_DAC_WIRED_STACK,
 }
 
 data class EarThresholds(
@@ -152,9 +153,13 @@ data class SelfTestResult(
 }
 
 data class RouteValidationResult(
+    val inputRouteClass: RouteClass,
+    val inputRouteLabel: String,
     val routeClass: RouteClass,
     val validationScope: RouteValidationScope,
     val routeLabel: String,
+    val outputRouteClass: RouteClass,
+    val outputRouteLabel: String,
     val routePolicyLabel: String,
     val liveAssistAllowed: Boolean,
     val latencyMs: Int,
@@ -195,6 +200,12 @@ data class PreferredRouteWarning(
     val actionHint: String,
 )
 
+data class RigMismatchWarning(
+    val title: String,
+    val detail: String,
+    val actionHint: String,
+)
+
 data class HearingProfile(
     val displayName: String,
     val listeningExperience: ListeningExperience,
@@ -209,49 +220,49 @@ data class HearingProfile(
 )
 
 fun TestRigPreset.displayLabel(): String = when (this) {
-    TestRigPreset.GALAXY_S21_FE_FIIO_STACK -> "Galaxy S21 FE + FiiO E10K/X5II"
+    TestRigPreset.PRIMARY_PORTABLE_DAC_WIRED_STACK -> "Primary wired mic + portable interface"
 }
 
-fun TestRigPreset.earphoneLabel(): String = when (this) {
-    TestRigPreset.GALAXY_S21_FE_FIIO_STACK -> "SoundMagic E11C"
+fun TestRigPreset.micLabel(): String = when (this) {
+    TestRigPreset.PRIMARY_PORTABLE_DAC_WIRED_STACK -> "Maono AU-103 or another supported wired mic"
 }
 
 fun TestRigPreset.phoneLabel(): String = when (this) {
-    TestRigPreset.GALAXY_S21_FE_FIIO_STACK -> "Samsung Galaxy S21 FE"
+    TestRigPreset.PRIMARY_PORTABLE_DAC_WIRED_STACK -> "Current Android phone"
 }
 
-fun TestRigPreset.amplifyDeviceLabel(): String = when (this) {
-    TestRigPreset.GALAXY_S21_FE_FIIO_STACK -> "FiiO E10K over USB OTG"
+fun TestRigPreset.interfaceDeviceLabel(): String = when (this) {
+    TestRigPreset.PRIMARY_PORTABLE_DAC_WIRED_STACK -> "FiiO X5 2nd Gen preferred, FiiO E10K secondary"
 }
 
-fun TestRigPreset.referenceDeviceLabel(): String = when (this) {
-    TestRigPreset.GALAXY_S21_FE_FIIO_STACK -> "FiiO X5 2nd Gen reference player"
+fun TestRigPreset.outputDeviceLabel(): String = when (this) {
+    TestRigPreset.PRIMARY_PORTABLE_DAC_WIRED_STACK -> "Wired headphones"
 }
 
 fun TestRigPreset.preferredMonitorRouteClass(): RouteClass = when (this) {
-    TestRigPreset.GALAXY_S21_FE_FIIO_STACK -> RouteClass.WIRED
+    TestRigPreset.PRIMARY_PORTABLE_DAC_WIRED_STACK -> RouteClass.WIRED
 }
 
 fun TestRigPreset.preferredAmplifyRouteClass(): RouteClass = when (this) {
-    TestRigPreset.GALAXY_S21_FE_FIIO_STACK -> RouteClass.USB_DAC
+    TestRigPreset.PRIMARY_PORTABLE_DAC_WIRED_STACK -> RouteClass.USB_DAC
 }
 
 fun TestRigPreset.defaultTransducerType(): TransducerType = when (this) {
-    TestRigPreset.GALAXY_S21_FE_FIIO_STACK -> TransducerType.WIRED_EARPHONES
+    TestRigPreset.PRIMARY_PORTABLE_DAC_WIRED_STACK -> TransducerType.WIRED_HEADPHONES
 }
 
 fun TestRigPreset.defaultOperatorName(): String = when (this) {
-    TestRigPreset.GALAXY_S21_FE_FIIO_STACK -> "Galaxy S21 FE bench"
+    TestRigPreset.PRIMARY_PORTABLE_DAC_WIRED_STACK -> "Primary portable rig"
 }
 
 fun TestRigPreset.defaultAmbientNoiseNote(): String = when (this) {
-    TestRigPreset.GALAXY_S21_FE_FIIO_STACK ->
-        "Reference rig: Samsung Galaxy S21 FE through USB-C OTG into FiiO E10K for amplify validation, cross-checked against FiiO X5 2nd Gen with SoundMagic E11C in a quiet room."
+    TestRigPreset.PRIMARY_PORTABLE_DAC_WIRED_STACK ->
+        "Primary rig: current Android phone with Maono AU-103 or another supported wired mic, wired headphones, and a validated portable interface path. Prefer FiiO X5 2nd Gen where feasible; use FiiO E10K only where power and USB behavior permit."
 }
 
 fun TestRigPreset.defaultRetestReasonNote(): String = when (this) {
-    TestRigPreset.GALAXY_S21_FE_FIIO_STACK ->
-        "Reference hardware preset applied for Galaxy S21 FE, FiiO E10K, FiiO X5 2nd Gen, and SoundMagic E11C."
+    TestRigPreset.PRIMARY_PORTABLE_DAC_WIRED_STACK ->
+        "Primary wired rig preset applied for a current Android phone, Maono AU-103 or another supported wired mic, wired headphones, and a validated portable interface path."
 }
 
 fun RouteValidationResult.toRecommendation(mode: RouteRecommendationMode): RouteRecommendation {
@@ -335,6 +346,7 @@ private fun preferredRouteClassLabel(routeClass: RouteClass): String = when (rou
     RouteClass.BLUETOOTH_CLASSIC -> "Classic Bluetooth"
     RouteClass.BLUETOOTH_LE_HEADSET -> "Bluetooth LE headset"
     RouteClass.BLUETOOTH_LE_BROADCAST -> "Bluetooth LE broadcast"
+    RouteClass.BUILT_IN_MIC -> "Built-in mic"
     RouteClass.BUILT_IN_SPEAKER -> "Built-in speaker"
     RouteClass.UNKNOWN -> "Unknown"
 }
@@ -346,6 +358,7 @@ private fun preferredRouteActionHint(routeClass: RouteClass): String = when (rou
     RouteClass.BLUETOOTH_CLASSIC -> "Use the paired classic Bluetooth route for calls or media, not live assist."
     RouteClass.BLUETOOTH_LE_HEADSET -> "Switch to the validated Bluetooth LE headset route."
     RouteClass.BLUETOOTH_LE_BROADCAST -> "Use the validated LE broadcast path only if playback-only behavior is intended."
+    RouteClass.BUILT_IN_MIC -> "Move back to a wired or validated external mic route before relying on live assist."
     RouteClass.BUILT_IN_SPEAKER -> "Move back to the built-in speaker fallback route only if no validated headset route is available."
     RouteClass.UNKNOWN -> "Move to the previously validated route before relying on live assist."
 }
@@ -353,4 +366,47 @@ private fun preferredRouteActionHint(routeClass: RouteClass): String = when (rou
 private fun RouteRecommendationMode.label(): String = when (this) {
     RouteRecommendationMode.MONITOR -> "monitor"
     RouteRecommendationMode.AMPLIFY -> "amplify"
+}
+
+fun HearingProfile.primaryRigMismatchWarningFor(
+    mode: RouteRecommendationMode,
+    inputRouteClass: RouteClass,
+    outputRouteClass: RouteClass,
+): RigMismatchWarning? {
+    val preset = testRigPreset ?: return null
+    return when (preset) {
+        TestRigPreset.PRIMARY_PORTABLE_DAC_WIRED_STACK -> {
+            val inputMatchesPrimaryRig = inputRouteClass == RouteClass.WIRED ||
+                inputRouteClass == RouteClass.USB_HEADSET ||
+                inputRouteClass == RouteClass.USB_DAC
+            val outputMatchesPrimaryRig = when (mode) {
+                RouteRecommendationMode.MONITOR -> {
+                    outputRouteClass == RouteClass.WIRED || outputRouteClass == RouteClass.USB_HEADSET
+                }
+                RouteRecommendationMode.AMPLIFY -> outputRouteClass == RouteClass.USB_DAC
+            }
+            when {
+                !inputMatchesPrimaryRig && !outputMatchesPrimaryRig -> RigMismatchWarning(
+                    title = "Primary rig mismatch",
+                    detail = "Current input and output do not match the intended primary rig for ${mode.label()}. The app is currently on a fallback or partially supported path.",
+                    actionHint = "Use a supported wired mic path and the intended ${if (mode == RouteRecommendationMode.AMPLIFY) "portable DAC/interface output" else "wired headphone output"} before relying on this mode.",
+                )
+                !inputMatchesPrimaryRig -> RigMismatchWarning(
+                    title = "Input rig mismatch",
+                    detail = "Current input does not match the intended primary rig for ${mode.label()}. The app is not currently using a supported external wired input path.",
+                    actionHint = "Switch to Maono AU-103 or another supported wired mic path before relying on this mode.",
+                )
+                !outputMatchesPrimaryRig -> RigMismatchWarning(
+                    title = "Output rig mismatch",
+                    detail = "Current output does not match the intended primary rig for ${mode.label()}. The app is currently on a fallback or alternate output path.",
+                    actionHint = if (mode == RouteRecommendationMode.AMPLIFY) {
+                        "Switch to the validated portable DAC/interface output before relying on amplify."
+                    } else {
+                        "Switch to the validated wired headphone output before relying on monitor."
+                    },
+                )
+                else -> null
+            }
+        }
+    }
 }

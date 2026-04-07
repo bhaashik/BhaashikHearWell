@@ -49,6 +49,7 @@ import org.bhaashik.hearwell.model.RouteRecommendationMode
 import org.bhaashik.hearwell.model.RouteClass
 import org.bhaashik.hearwell.model.RouteValidationScope
 import org.bhaashik.hearwell.model.RouteValidationResult
+import org.bhaashik.hearwell.model.primaryRigMismatchWarningFor
 import org.bhaashik.hearwell.model.preferredRouteWarningFor
 import org.bhaashik.hearwell.model.TestBand
 import org.bhaashik.hearwell.model.TestRigPreset
@@ -86,7 +87,7 @@ fun HearWellApp(
     onSaveRouteValidation: () -> Unit,
     onSetPreferredMonitorRouteClass: (RouteClass) -> Unit,
     onSetPreferredAmplifyRouteClass: (RouteClass) -> Unit,
-    onApplyGalaxyFiioTestRig: () -> Unit,
+    onApplyPrimaryPortableRig: () -> Unit,
     onResetEmulatorDemoData: () -> Unit,
     onConfirmPreferredRouteOverride: (RouteRecommendationMode) -> Unit,
     onStartMonitor: () -> Unit,
@@ -152,7 +153,7 @@ fun HearWellApp(
             onSaveRouteValidation = onSaveRouteValidation,
             onSetPreferredMonitorRouteClass = onSetPreferredMonitorRouteClass,
             onSetPreferredAmplifyRouteClass = onSetPreferredAmplifyRouteClass,
-            onApplyGalaxyFiioTestRig = onApplyGalaxyFiioTestRig,
+            onApplyPrimaryPortableRig = onApplyPrimaryPortableRig,
             onResetEmulatorDemoData = onResetEmulatorDemoData,
             onConfirmPreferredMonitorOverride = { onConfirmPreferredRouteOverride(RouteRecommendationMode.MONITOR) },
             onConfirmPreferredAmplifyOverride = { onConfirmPreferredRouteOverride(RouteRecommendationMode.AMPLIFY) },
@@ -370,6 +371,16 @@ internal fun DashboardScreen(
     )
     val preferredMonitorWarning = profile.preferredRouteWarningFor(RouteRecommendationMode.MONITOR, audioEngineState.routeClass)
     val preferredAmplifyWarning = profile.preferredRouteWarningFor(RouteRecommendationMode.AMPLIFY, audioEngineState.routeClass)
+    val rigMonitorWarning = profile.primaryRigMismatchWarningFor(
+        mode = RouteRecommendationMode.MONITOR,
+        inputRouteClass = audioEngineState.inputRouteClass,
+        outputRouteClass = audioEngineState.routeClass,
+    )
+    val rigAmplifyWarning = profile.primaryRigMismatchWarningFor(
+        mode = RouteRecommendationMode.AMPLIFY,
+        inputRouteClass = audioEngineState.inputRouteClass,
+        outputRouteClass = audioEngineState.routeClass,
+    )
     val modes = listOf(
         ModeCard("Basic mode", "Large controls for volume, clarity boost, and environment presets."),
         ModeCard("Advanced mode", "Frequency shaping, compression tuning, and saved listening programs."),
@@ -413,6 +424,8 @@ internal fun DashboardScreen(
                     amplifyRecommendation = amplifyRecommendation,
                     preferredMonitorWarning = preferredMonitorWarning,
                     preferredAmplifyWarning = preferredAmplifyWarning,
+                    rigMonitorWarning = rigMonitorWarning,
+                    rigAmplifyWarning = rigAmplifyWarning,
                     requiresPreferredMonitorOverride = false,
                     requiresPreferredAmplifyOverride = false,
                 )
@@ -459,7 +472,7 @@ private fun ProfileScreen(
     onSaveRouteValidation: () -> Unit,
     onSetPreferredMonitorRouteClass: (RouteClass) -> Unit,
     onSetPreferredAmplifyRouteClass: (RouteClass) -> Unit,
-    onApplyGalaxyFiioTestRig: () -> Unit,
+    onApplyPrimaryPortableRig: () -> Unit,
     onResetEmulatorDemoData: () -> Unit,
     onConfirmPreferredMonitorOverride: () -> Unit,
     onConfirmPreferredAmplifyOverride: () -> Unit,
@@ -483,6 +496,16 @@ private fun ProfileScreen(
     )
     val preferredMonitorWarning = profile.preferredRouteWarningFor(RouteRecommendationMode.MONITOR, audioEngineState.routeClass)
     val preferredAmplifyWarning = profile.preferredRouteWarningFor(RouteRecommendationMode.AMPLIFY, audioEngineState.routeClass)
+    val rigMonitorWarning = profile.primaryRigMismatchWarningFor(
+        mode = RouteRecommendationMode.MONITOR,
+        inputRouteClass = audioEngineState.inputRouteClass,
+        outputRouteClass = audioEngineState.routeClass,
+    )
+    val rigAmplifyWarning = profile.primaryRigMismatchWarningFor(
+        mode = RouteRecommendationMode.AMPLIFY,
+        inputRouteClass = audioEngineState.inputRouteClass,
+        outputRouteClass = audioEngineState.routeClass,
+    )
     val historyFilterScroll = rememberScrollState()
     val historyReasonScroll = rememberScrollState()
     val historySortScroll = rememberScrollState()
@@ -527,22 +550,22 @@ private fun ProfileScreen(
             item {
                 InputCard {
                     SectionTitle(
-                        title = "Reference test rig",
-                        body = if (profile.testRigPreset == TestRigPreset.GALAXY_S21_FE_FIIO_STACK) {
-                            "Configured for Galaxy S21 FE, FiiO E10K, FiiO X5 2nd Gen, and SoundMagic E11C. Monitor defaults to wired earphones; amplify defaults to USB DAC."
+                        title = "Primary hardware rig",
+                        body = if (profile.testRigPreset == TestRigPreset.PRIMARY_PORTABLE_DAC_WIRED_STACK) {
+                            "Configured for the current Android phone, a wired mic path, wired headphones, and a validated portable interface path. Monitor defaults to wired output; amplify prefers USB DAC when available."
                         } else {
-                            "Apply the current hardware test preset for Galaxy S21 FE, FiiO E10K, FiiO X5 2nd Gen, and a budget wired mic earphone."
+                            "Apply the primary hardware preset for a current Android phone, Maono AU-103 or another supported wired mic, wired headphones, and a validated portable interface path."
                         },
                     )
                     Button(
-                        onClick = onApplyGalaxyFiioTestRig,
+                        onClick = onApplyPrimaryPortableRig,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(
-                            if (profile.testRigPreset == TestRigPreset.GALAXY_S21_FE_FIIO_STACK) {
-                                "Re-apply Fiio test rig"
+                            if (profile.testRigPreset == TestRigPreset.PRIMARY_PORTABLE_DAC_WIRED_STACK) {
+                                "Re-apply primary rig"
                             } else {
-                                "Apply Fiio test rig"
+                                "Apply primary rig"
                             },
                         )
                     }
@@ -558,6 +581,8 @@ private fun ProfileScreen(
                     amplifyRecommendation = amplifyRecommendation,
                     preferredMonitorWarning = preferredMonitorWarning,
                     preferredAmplifyWarning = preferredAmplifyWarning,
+                    rigMonitorWarning = rigMonitorWarning,
+                    rigAmplifyWarning = rigAmplifyWarning,
                     requiresPreferredMonitorOverride = preferredRouteOverrideMode == RouteRecommendationMode.MONITOR,
                     requiresPreferredAmplifyOverride = preferredRouteOverrideMode == RouteRecommendationMode.AMPLIFY,
                     onConfirmPreferredMonitorOverride = onConfirmPreferredMonitorOverride,
@@ -839,7 +864,8 @@ private fun ModeValidationSummary(
     val recommendation = result.toRecommendation(
         if (label == "Monitor") RouteRecommendationMode.MONITOR else RouteRecommendationMode.AMPLIFY,
     )
-    FactLine("$label route", result.routeLabel)
+    FactLine("$label input", result.inputRouteLabel)
+    FactLine("$label output", result.outputRouteLabel)
     FactLine("$label tested", formatTimestamp(result.testedAtEpochMillis))
     FactLine("$label latency", "${result.latencyMs} ms")
     FactLine("$label xruns", result.xRunCount.toString())
@@ -866,7 +892,8 @@ private fun RouteValidationCard(
             title = "Route validation",
             body = "Save the current route diagnostics after testing a wired, USB, Bluetooth, or LE Audio path on real hardware.",
         )
-        FactLine("Route", audioEngineState.routeLabel)
+        FactLine("Input route", audioEngineState.inputRouteLabel)
+        FactLine("Output route", audioEngineState.routeLabel)
         FactLine("Monitor", if (audioEngineState.monitorAllowed) "Allowed" else "Blocked")
         FactLine("Amplify", if (audioEngineState.amplifyAllowed) "Allowed" else "Blocked")
         FactLine("Latency", "${audioEngineState.latencyMs} ms")
@@ -918,12 +945,15 @@ private fun RouteValidationHistoryCard(history: List<RouteValidationResult>) {
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        text = "${result.routeLabel} • ${formatTimestamp(result.testedAtEpochMillis)}",
+                        text = "${result.outputRouteLabel} • ${formatTimestamp(result.testedAtEpochMillis)}",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
                     FactLine("Live assist", yesNo(result.liveAssistAllowed))
-                    FactLine("Route class", routeClassLabel(result.routeClass))
+                    FactLine("Input route", result.inputRouteLabel)
+                    FactLine("Input class", routeClassLabel(result.inputRouteClass))
+                    FactLine("Output route", result.outputRouteLabel)
+                    FactLine("Output class", routeClassLabel(result.outputRouteClass))
                     FactLine("Validation scope", routeValidationScopeLabel(result.validationScope))
                     FactLine("Latency", "${result.latencyMs} ms")
                     FactLine("Sample rate", "${result.sampleRateHz} Hz")
@@ -1950,6 +1980,7 @@ private fun routeClassLabel(routeClass: RouteClass): String = when (routeClass) 
     RouteClass.BLUETOOTH_CLASSIC -> "Classic Bluetooth"
     RouteClass.BLUETOOTH_LE_HEADSET -> "Bluetooth LE headset"
     RouteClass.BLUETOOTH_LE_BROADCAST -> "Bluetooth LE broadcast"
+    RouteClass.BUILT_IN_MIC -> "Built-in mic"
     RouteClass.BUILT_IN_SPEAKER -> "Built-in speaker"
     RouteClass.UNKNOWN -> "Unknown"
 }
@@ -1997,8 +2028,9 @@ private fun routeClassOrder(routeClass: RouteClass): Int = when (routeClass) {
     RouteClass.BLUETOOTH_LE_HEADSET -> 3
     RouteClass.BLUETOOTH_CLASSIC -> 4
     RouteClass.BLUETOOTH_LE_BROADCAST -> 5
-    RouteClass.BUILT_IN_SPEAKER -> 6
-    RouteClass.UNKNOWN -> 7
+    RouteClass.BUILT_IN_MIC -> 6
+    RouteClass.BUILT_IN_SPEAKER -> 7
+    RouteClass.UNKNOWN -> 8
 }
 
 private fun recommendationRank(status: org.bhaashik.hearwell.model.RouteRecommendationStatus): Int = when (status) {

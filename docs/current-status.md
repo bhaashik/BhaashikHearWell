@@ -8,6 +8,11 @@ The project is beyond the scaffold stage. The app now has a usable fitting workf
 
 The current prototype baseline is now a 6-band fitting and DSP scaffold using `250 Hz`, `500 Hz`, `1 kHz`, `2 kHz`, `4 kHz`, and `6 kHz`, with schema `v2` results for newly saved fittings.
 
+The hardware plan has also shifted from generic wired testing to a clearer primary-vs-fallback model:
+
+- primary direction: phone + external wired mic + wired headphones + validated DAC/interface path
+- fallback direction: phone-only or simpler wired-headset operation
+
 The repo now also has a maintained documentation baseline for:
 
 - quickstart
@@ -149,6 +154,7 @@ Remaining work:
 - microphone route validation
 - Bluetooth calls/media validation
 - LE Audio validation on supported devices
+- hearing-aid-like DSP and AI hardening on validated mobile hardware
 
 ### Milestone 10: Advanced Speech Features
 
@@ -166,11 +172,12 @@ Remaining work:
 
 1. Keep `Pixel_2` as the fastest workflow-test baseline in Android Studio.
 2. Establish one stable phone baseline with wired headphones before broadening device coverage.
-3. Begin structured hardware validation on the `Samsung Galaxy S21 FE` + Fiio test rig.
-4. Validate the new `250 Hz` and `6 kHz` bands on wired and `USB DAC` routes and retune if needed.
-5. Add listening programs and per-program DSP settings.
-6. Strengthen safety features such as feedback-risk mitigation.
-7. Expand route validation across `Samsung Galaxy S7`, `Samsung Galaxy Note 8`, Bluetooth calls/media, and later `LE Audio`.
+3. Replace stale rig assumptions with the real default direction: external wired mic + wired headphones + validated portable interface path.
+4. Validate the new `250 Hz` and `6 kHz` bands on wired and DAC/interface routes and retune if needed.
+5. Add richer input/output route diagnostics and rig-aware validation records.
+6. Add listening programs and per-program DSP settings.
+7. Strengthen safety features such as feedback-risk mitigation.
+8. Expand route validation across fallback wired options, `Samsung Galaxy S21 FE`, `Samsung Galaxy S7`, `Samsung Galaxy Note 8`, Bluetooth calls/media, and later `LE Audio`.
 
 ## Documentation Baseline
 

@@ -1,6 +1,6 @@
 # BhaashikHearWell
 
-BhaashikHearWell is an Android app for low-cost hearing assistance. The product direction is a phone-based backup or assistive listening tool that works best with wired earphones and low-cost USB DAC accessories, while keeping room for Bluetooth support where it is appropriate.
+BhaashikHearWell is an Android app for low-cost hearing assistance. The product direction is a phone-based backup or assistive listening tool that works best with wired microphones, wired headphones, and external DAC or interface paths where they materially improve latency or signal quality, while keeping room for Bluetooth support where it is appropriate.
 
 ## Product Position
 
@@ -28,12 +28,40 @@ Practical policy:
 
 The app now includes a reference hardware preset for current testing with:
 
-- `Samsung Galaxy S21 FE`
-- `FiiO E10K` as the preferred `USB DAC` amplify path
-- `FiiO X5 2nd Gen` as an external reference player
-- `SoundMagic E11C` as the default budget wired mic earphone
+- `phone` as the compute host
+- `Maono AU-103` as the first preferred external microphone path
+- `wired headphones` as the preferred low-latency output
+- `FiiO X5 2nd Gen` as the first preferred portable external interface path
+- `FiiO E10K` as a secondary DAC path where power and USB constraints permit
 
-When this preset is applied from the profile screen, the app defaults `monitor` to `wired`, `amplify` to `USB DAC`, and seeds new self-test / manual-audiogram drafts with wired-earphone metadata plus test-bench notes.
+If `Maono AU-103` proves unsupported or awkward on a given phone, the first fallback should be another supported wired earphone or wired mic path. The project should not block itself on a single mic model.
+
+The intended default flow is:
+
+1. external wired mic captures sound
+2. phone performs the heavy computation, fitting logic, and DSP
+3. processed audio is sent through the best validated wired output path
+4. wired headphones deliver output to the user
+
+The simpler `phone-only` path remains a fallback backup mode.
+
+## DSP And AI Direction
+
+The target is not a toy EQ app. The DSP path should move toward the functional role of a real hearing aid:
+
+- multiband gain shaping
+- compression/WDRC
+- output limiting
+- feedback-risk mitigation
+- later speech/noise models where they help without breaking latency
+
+The differences from a dedicated hearing aid are:
+
+1. The exact proprietary hearing-aid models are not available to us.
+2. Real hearing aids use highly specialized neural or DSP silicon in a tiny form factor.
+3. This project distributes that work across the phone, external mic path, DAC/interface path, and wired headphones.
+
+That means the phone must carry the real computational burden. External DAC/interface hardware and wired audio paths are not optional polish; they are central to making the app useful as a backup-hearing-aid system.
 
 ## Current Status
 
@@ -68,6 +96,7 @@ The largest remaining milestone areas are:
 - listening programs and per-program tuning
 - broader hardware validation across wired, DAC, Bluetooth, and LE-capable devices
 - production-grade route diagnostics and validation workflows
+- AI/DSP hardening toward hearing-aid-like usefulness on validated mobile hardware
 
 See [docs/current-status.md](/data/projects/Bhaashik/BhaashikHearWell/docs/current-status.md) for the detailed milestone tracker and [docs/implementation-plan.md](/data/projects/Bhaashik/BhaashikHearWell/docs/implementation-plan.md) for the implementation roadmap.
 
@@ -78,6 +107,8 @@ For the fastest path, use [docs/quickstart.md](/data/projects/Bhaashik/BhaashikH
 - emulator: auto-seeded `Emulator Demo` profile and simulated engine path
 - recommended emulator target: `Pixel_2`
 - physical device: use wired or USB DAC routes for meaningful audio testing, especially for the new `250 Hz` and `6 kHz` bands
+- primary hardware direction: phone + external wired mic + wired headphones + validated DAC/interface path
+- fallback hardware direction: phone-only or phone + simple wired headset if the preferred rig is unavailable
 
 For step-by-step testing instructions, use:
 
@@ -124,7 +155,9 @@ Current validation note:
 - emulator is suitable for verifying the 6-band workflow, schema `v2` saves, and UI state transitions
 - `Pixel_2` is the current default emulator target because it is lighter and currently more reliable than `Medium_Phone_API_36.1`
 - the easiest real-audio next step is one stable phone with wired headphones
-- `Samsung Galaxy S21 FE` is the current reference phone path after that
+- after that, the priority is the real default rig with `Maono AU-103`, wired headphones, and a validated portable interface path
+- if `Maono AU-103` is not workable on a target phone, use another supported wired mic or wired earphone path rather than blocking validation
+- `Samsung Galaxy S21 FE` remains a useful expansion target after the first stable phone baseline
 - `Samsung Galaxy S7` and `Samsung Galaxy Note 8` are later expansion targets once the current test flow is more mature
 
 ## Documentation Maintenance Policy

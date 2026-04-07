@@ -17,6 +17,7 @@
 - Captures microphone audio.
 - Applies gain shaping, compression, noise reduction, and output safety limits.
 - Routes processed audio to earphones with latency as low as practical.
+- Must distinguish input route and output route explicitly, rather than treating the audio path as a single route label.
 
 ### 4. Speech optimization layer
 
@@ -38,6 +39,18 @@
 5. Apply optional speech enhancement.
 6. Enforce output limiter and comfort constraints.
 7. Stream audio to the selected output device.
+
+Default intended deployment path:
+
+1. capture from external wired mic when available
+2. process on phone
+3. output to wired headphones through the best validated low-latency path
+
+Fallback path:
+
+1. capture from phone mic
+2. process on phone
+3. output through the simplest available local wired route
 
 ## Key engineering constraints
 
@@ -72,7 +85,8 @@ Already implemented:
 
 ## Next implementation milestones
 
-1. Add listening programs and per-program DSP parameters.
-2. Improve safety behavior, especially feedback-risk mitigation.
-3. Expand physical-route validation across wired, USB DAC, and Bluetooth cases.
-4. Tighten diagnostics and operator workflow around validation.
+1. Model input-route and output-route hardware separately.
+2. Replace stale hardware-preset assumptions with the actual default rig.
+3. Improve safety behavior, especially feedback-risk mitigation.
+4. Expand physical-route validation across primary wired, portable interface, fallback phone-only, and later USB DAC / Bluetooth cases.
+5. Add listening programs and per-program DSP parameters.

@@ -4,6 +4,34 @@
 
 BhaashikHearWell aims to provide practical hearing assistance on Android for users who cannot access or afford dedicated hearing aids. The app should work with ordinary wired earphones and, when available, low-cost DAC accessories.
 
+The primary intended use is as a `backup hearing aid`:
+
+- phone as compute host
+- external wired mic when available
+- wired headphones as the preferred low-latency output
+- external DAC/interface when that materially improves the route
+
+The simpler `phone-only` path remains important, but only as a fallback mode.
+
+If the first-choice external mic path is not supported on a given phone, the product should fall back to another supported wired headset or wired mic path instead of treating that as a dead end.
+
+## DSP And AI Requirement
+
+The app should progressively approximate the functional role of a real hearing aid, even though the implementation will be different.
+
+Key differences from a dedicated hearing aid:
+
+1. The exact vendor models and fitting logic used by commercial hearing aids are not available.
+2. Dedicated hearing aids use specialized DSP or neural hardware in a very small device.
+3. This project distributes that workload across the phone, the external mic path, the DAC/interface path, and wired headphones.
+
+Practical implication:
+
+- the phone must do the heavy computational work
+- the DSP stack must become materially more capable than simple amplification
+- external DAC/interface support is a core requirement for the primary mode
+- phone-only operation should exist, but it is not the quality target for the system
+
 ## Primary users
 
 - Adults with mild to moderate hearing loss who need a low-cost assistive option.
@@ -68,6 +96,19 @@ The current prototype already supports:
 - printable reports and structured export
 - route validation and route recommendations
 - emulator-safe demo mode for workflow testing
+
+## Current Default Validation Direction
+
+The next serious validation path should center on:
+
+- `Maono AU-103` as the first external microphone path
+- `FiiO X5 2nd Gen` as the first preferred portable external interface path
+- `FiiO E10K` as a secondary DAC path where power and USB constraints permit
+- wired headphones for final listening output
+
+If `Maono AU-103` is not workable on a target phone, validation should continue with another supported wired mic or wired headset path.
+
+The exact supported-device list should stay narrow until these paths are validated well enough to be useful in practice.
 
 ## Configuration modes
 

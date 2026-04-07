@@ -14,12 +14,15 @@ All meaningful project updates should be recorded here at commit time.
   - `docs/quickstart.md`
   - `docs/usage-help.md`
   - `docs/testing-guide.md`
+ - primary-vs-fallback hardware implementation plan centered on external wired mic, wired headphones, and validated DAC/interface paths
+ - explicit AI/DSP planning notes for hearing-aid-like processing on phone hardware
 
 ### Changed
 
 - seeded self-test and manual-audiogram drafts from the saved test-rig preset
 - persisted test-rig preset selection in the hearing profile
 - refreshed `README.md`, `docs/current-status.md`, `docs/quickstart.md`, `docs/testing-guide.md`, and `docs/usage-help.md` to reflect the current codebase state and current test-device order
+- refreshed the architecture, product, and implementation docs to reflect the real default hardware direction and the need for hearing-aid-like DSP/AI running on the phone
 
 ## [0.5.0] - 2026-03-22
 

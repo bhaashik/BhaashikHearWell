@@ -7,8 +7,6 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-layout.buildDirectory.set(file("/tmp/BhaashikHearWell/app-build"))
-
 val oboePrefabDir = layout.buildDirectory.dir("generated/oboe/prefab/modules/oboe")
 
 android {
@@ -60,7 +58,6 @@ android {
     externalNativeBuild {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
-            buildStagingDirectory = file("/tmp/BhaashikHearWell/app-cxx")
         }
     }
 

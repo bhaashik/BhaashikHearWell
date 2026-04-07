@@ -20,6 +20,7 @@ The repo now also has a maintained documentation baseline for:
 - testing guidance
 - step-by-step Android Studio testing guide
 - step-by-step smartphone testing guide
+- step-by-step implementation workflow
 - milestone/status tracking
 
 ## Completed Milestones
@@ -191,6 +192,7 @@ The following docs now exist and should be kept current as development continues
 - `docs/testing-guide.md`
 - `docs/how-to-test-in-android-studio.md`
 - `docs/how-to-test-on-smartphone.md`
+- `docs/implementation-workflow.md`
 - `docs/product-spec.md`
 - `docs/system-architecture.md`
 - `docs/implementation-plan.md`

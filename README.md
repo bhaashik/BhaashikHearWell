@@ -114,6 +114,7 @@ For step-by-step testing instructions, use:
 
 - [docs/how-to-test-in-android-studio.md](/data/projects/Bhaashik/BhaashikHearWell/docs/how-to-test-in-android-studio.md)
 - [docs/how-to-test-on-smartphone.md](/data/projects/Bhaashik/BhaashikHearWell/docs/how-to-test-on-smartphone.md)
+- [docs/implementation-workflow.md](/data/projects/Bhaashik/BhaashikHearWell/docs/implementation-workflow.md)
 
 ## Usage Help
 
@@ -133,6 +134,7 @@ Operator-facing help now lives in:
 - `docs/testing-guide.md` emulator and device testing guide
 - `docs/how-to-test-in-android-studio.md` step-by-step Android Studio testing guide
 - `docs/how-to-test-on-smartphone.md` step-by-step smartphone testing guide
+- `docs/implementation-workflow.md` step-by-step implementation workflow
 - `docs/current-status.md` completed vs remaining milestones
 - `CHANGELOG.md` repo change history
 - `llm-conv-logs/` source conversations used to refine implementation direction

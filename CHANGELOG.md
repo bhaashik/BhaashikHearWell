@@ -8,6 +8,7 @@ All meaningful project updates should be recorded here at commit time.
 
 - step-by-step Android Studio testing guide in `docs/how-to-test-in-android-studio.md`
 - step-by-step smartphone testing guide in `docs/how-to-test-on-smartphone.md`
+- step-by-step implementation workflow in `docs/implementation-workflow.md`
 - reference hardware test-rig preset for `Samsung Galaxy S21 FE`, `FiiO E10K`, `FiiO X5 2nd Gen`, and `SoundMagic E11C`
 - profile action to apply the current Fiio/Galaxy validation preset
 - maintained docs baseline:

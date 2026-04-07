@@ -6,6 +6,8 @@ All meaningful project updates should be recorded here at commit time.
 
 ### Added
 
+- step-by-step Android Studio testing guide in `docs/how-to-test-in-android-studio.md`
+- step-by-step smartphone testing guide in `docs/how-to-test-on-smartphone.md`
 - reference hardware test-rig preset for `Samsung Galaxy S21 FE`, `FiiO E10K`, `FiiO X5 2nd Gen`, and `SoundMagic E11C`
 - profile action to apply the current Fiio/Galaxy validation preset
 - maintained docs baseline:
@@ -17,7 +19,7 @@ All meaningful project updates should be recorded here at commit time.
 
 - seeded self-test and manual-audiogram drafts from the saved test-rig preset
 - persisted test-rig preset selection in the hearing profile
-- refreshed `README.md`, `docs/current-status.md`, `docs/product-spec.md`, and `docs/system-architecture.md` to reflect the current codebase state
+- refreshed `README.md`, `docs/current-status.md`, `docs/quickstart.md`, `docs/testing-guide.md`, and `docs/usage-help.md` to reflect the current codebase state and current test-device order
 
 ## [0.5.0] - 2026-03-22
 

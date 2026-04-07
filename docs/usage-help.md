@@ -118,3 +118,16 @@ When running in an Android emulator:
 
 This mode is intended for UI and workflow testing, not audio validation.
 
+## Recommended Test Order
+
+Use the prototype in this order:
+
+1. `Pixel_2` emulator for fast workflow checks
+2. one stable Android phone with wired headphones
+3. `Samsung Galaxy S21 FE` for the current reference hardware path
+4. `Samsung Galaxy S7` and `Samsung Galaxy Note 8` later
+
+For hands-on procedures, see:
+
+- `docs/how-to-test-in-android-studio.md`
+- `docs/how-to-test-on-smartphone.md`

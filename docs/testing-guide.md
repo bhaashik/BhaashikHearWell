@@ -1,6 +1,11 @@
 # Testing Guide
 
-This document describes how to test the current prototype in a disciplined way.
+This document is the high-level test strategy for the current prototype.
+
+If you want procedural instructions, start with:
+
+- `docs/how-to-test-in-android-studio.md`
+- `docs/how-to-test-on-smartphone.md`
 
 ## Test Modes
 
@@ -67,6 +72,7 @@ Recommended emulator setup:
 - prefer `Pixel_2` over `Medium_Phone_API_36.1`
 - prefer launching from `./scripts/run-pixel2-emulator.sh` or the Android Studio device manager
 - keep emulator audio enabled if you want to exercise self-test tone playback with headphones on the host
+- treat `Pixel_2` as the default lightweight emulator baseline for this repo
 
 ## Physical Device Testing
 
@@ -112,10 +118,13 @@ For emulator-only self-test iteration:
 
 Preferred current order:
 
-1. `Samsung Galaxy S21 FE`
-2. wired earphones for monitor baseline
-3. `FiiO E10K` via OTG for amplify validation
-4. `FiiO X5 2nd Gen` as listening reference where useful
+1. `Pixel_2` emulator for workflow confidence
+2. one stable Android phone with wired earphones for the first real-audio pass
+3. `Samsung Galaxy S21 FE`
+4. wired earphones for monitor baseline
+5. `FiiO E10K` via OTG for amplify validation
+6. `FiiO X5 2nd Gen` as listening reference where useful
+7. `Samsung Galaxy S7` and `Samsung Galaxy Note 8` later, after the current phone baseline is stable
 
 ## What To Record During Hardware Tests
 
@@ -140,3 +149,8 @@ For each route:
 - Bluetooth live-assist behavior is intentionally conservative
 - the 6-band fitting path is still a prototype and not yet hardware-calibrated
 - schema `v2` results add real `250 Hz` and `6 kHz` thresholds, but older saved results may have those bands inferred from adjacent legacy data
+
+## Related Guides
+
+- `docs/how-to-test-in-android-studio.md`
+- `docs/how-to-test-on-smartphone.md`

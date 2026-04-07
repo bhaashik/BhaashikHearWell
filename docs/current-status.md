@@ -13,6 +13,8 @@ The repo now also has a maintained documentation baseline for:
 - quickstart
 - usage help
 - testing guidance
+- step-by-step Android Studio testing guide
+- step-by-step smartphone testing guide
 - milestone/status tracking
 
 ## Completed Milestones
@@ -137,9 +139,11 @@ Completed work:
 - preferred monitor/amplify route defaults
 - reference test-rig preset for Galaxy S21 FE + Fiio hardware
 - emulator-safe demo flow for workflow testing
+- `Pixel_2` established as the default lightweight emulator target
 
 Remaining work:
 
+- stable phone baseline validation with wired headphones
 - on-device wired headset validation
 - USB DAC validation
 - microphone route validation
@@ -160,11 +164,13 @@ Remaining work:
 
 ## Current Recommended Next Steps
 
-1. Begin structured hardware validation on the Galaxy S21 FE + Fiio test rig.
-2. Validate the new `250 Hz` and `6 kHz` bands on wired and `USB DAC` routes and retune if needed.
-3. Add listening programs and per-program DSP settings.
-4. Strengthen safety features such as feedback-risk mitigation.
-5. Expand route validation across Bluetooth calls/media and later `LE Audio`.
+1. Keep `Pixel_2` as the fastest workflow-test baseline in Android Studio.
+2. Establish one stable phone baseline with wired headphones before broadening device coverage.
+3. Begin structured hardware validation on the `Samsung Galaxy S21 FE` + Fiio test rig.
+4. Validate the new `250 Hz` and `6 kHz` bands on wired and `USB DAC` routes and retune if needed.
+5. Add listening programs and per-program DSP settings.
+6. Strengthen safety features such as feedback-risk mitigation.
+7. Expand route validation across `Samsung Galaxy S7`, `Samsung Galaxy Note 8`, Bluetooth calls/media, and later `LE Audio`.
 
 ## Documentation Baseline
 
@@ -176,6 +182,8 @@ The following docs now exist and should be kept current as development continues
 - `docs/quickstart.md`
 - `docs/usage-help.md`
 - `docs/testing-guide.md`
+- `docs/how-to-test-in-android-studio.md`
+- `docs/how-to-test-on-smartphone.md`
 - `docs/product-spec.md`
 - `docs/system-architecture.md`
 - `docs/implementation-plan.md`

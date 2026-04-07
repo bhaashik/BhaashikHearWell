@@ -79,6 +79,11 @@ For the fastest path, use [docs/quickstart.md](/data/projects/Bhaashik/BhaashikH
 - recommended emulator target: `Pixel_2`
 - physical device: use wired or USB DAC routes for meaningful audio testing, especially for the new `250 Hz` and `6 kHz` bands
 
+For step-by-step testing instructions, use:
+
+- [docs/how-to-test-in-android-studio.md](/data/projects/Bhaashik/BhaashikHearWell/docs/how-to-test-in-android-studio.md)
+- [docs/how-to-test-on-smartphone.md](/data/projects/Bhaashik/BhaashikHearWell/docs/how-to-test-on-smartphone.md)
+
 ## Usage Help
 
 Operator-facing help now lives in:
@@ -95,6 +100,8 @@ Operator-facing help now lives in:
 - `docs/quickstart.md` build and first-run guide
 - `docs/usage-help.md` operator-facing usage notes
 - `docs/testing-guide.md` emulator and device testing guide
+- `docs/how-to-test-in-android-studio.md` step-by-step Android Studio testing guide
+- `docs/how-to-test-on-smartphone.md` step-by-step smartphone testing guide
 - `docs/current-status.md` completed vs remaining milestones
 - `CHANGELOG.md` repo change history
 - `llm-conv-logs/` source conversations used to refine implementation direction
@@ -116,7 +123,9 @@ Current validation note:
 
 - emulator is suitable for verifying the 6-band workflow, schema `v2` saves, and UI state transitions
 - `Pixel_2` is the current default emulator target because it is lighter and currently more reliable than `Medium_Phone_API_36.1`
-- physical hardware is required to judge real route behavior, latency, and whether the new low/high bands need retuning
+- the easiest real-audio next step is one stable phone with wired headphones
+- `Samsung Galaxy S21 FE` is the current reference phone path after that
+- `Samsung Galaxy S7` and `Samsung Galaxy Note 8` are later expansion targets once the current test flow is more mature
 
 ## Documentation Maintenance Policy
 
@@ -128,5 +137,7 @@ These files should be updated at each meaningful commit:
 - `docs/quickstart.md` when setup or first-run behavior changes materially
 - `docs/usage-help.md` when user-visible workflow changes materially
 - `docs/testing-guide.md` when test strategy or supported routes change materially
+- `docs/how-to-test-in-android-studio.md` when emulator workflow changes materially
+- `docs/how-to-test-on-smartphone.md` when phone-test workflow changes materially
 
 This is intended to keep the repo readable without reconstructing state from commit history alone.

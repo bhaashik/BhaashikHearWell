@@ -2,6 +2,11 @@
 
 This guide is for getting the current prototype running quickly in either an Android emulator or on a physical device.
 
+If you want detailed procedures instead of a quick setup path, use:
+
+- `docs/how-to-test-in-android-studio.md`
+- `docs/how-to-test-on-smartphone.md`
+
 ## Requirements
 
 - Android Studio or a working Android SDK + Gradle setup
@@ -19,8 +24,6 @@ From the project root:
 The debug APK is produced under:
 
 - `app/build/outputs/apk/debug/app-debug.apk`
-
-When using the current workspace configuration, Gradle may place build outputs under `/tmp/BhaashikHearWell/...` to avoid filling the repo filesystem during native builds.
 
 ## Fastest Test Path
 
@@ -81,6 +84,13 @@ Use a physical device for route and audio-path testing.
 3. Prefer wired earphones or a USB DAC route for realtime tests.
 4. Use the profile screen to apply the Fiio/Galaxy reference test rig if relevant.
 5. Save route validations after testing each hardware path.
+
+Recommended order:
+
+1. `Pixel_2` for fast workflow checks
+2. one stable Android phone with wired headphones
+3. `Samsung Galaxy S21 FE`
+4. `Samsung Galaxy S7` and `Samsung Galaxy Note 8` later
 
 ## Recommended Current Test Hardware
 
